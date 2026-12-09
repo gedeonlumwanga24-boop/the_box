@@ -20,6 +20,7 @@ type StorefrontNavbarProps = {
   onNavigateAbout?: () => void;
   onNavigateAccount?: () => void;
   onNavigateMessages?: () => void;
+  unreadMessages?: number;
   onGoToCart?: () => void;
 };
 
@@ -131,6 +132,7 @@ export function StorefrontNavbar({
   onNavigateAbout,
   onNavigateAccount,
   onNavigateMessages,
+  unreadMessages = 0,
   onGoToCart,
 }: StorefrontNavbarProps) {
   const cartCount = useCartCount();
@@ -353,8 +355,16 @@ export function StorefrontNavbar({
               }}
             >
               <MessageIcon />
-              <span className="account-badge account-badge--hidden" id="navMessageBadge" style={{ backgroundColor: "#dc2626" }}>
-                0
+              <span
+                className={
+                  unreadMessages > 0
+                    ? "account-badge"
+                    : "account-badge account-badge--hidden"
+                }
+                id="navMessageBadge"
+                style={{ backgroundColor: "#dc2626" }}
+              >
+                {unreadMessages > 99 ? "99+" : unreadMessages}
               </span>
             </a>
 
@@ -570,7 +580,31 @@ export function StorefrontNavbar({
                 onNavigateMessages?.();
               }}
             >
-              <MessageIcon />
+              <span style={{ position: "relative", display: "inline-flex" }}>
+                <MessageIcon />
+                {unreadMessages > 0 && (
+                  <span
+                    style={{
+                      position: "absolute",
+                      top: -6,
+                      right: -10,
+                      background: "#dc2626",
+                      color: "#fff",
+                      fontSize: "0.6rem",
+                      fontWeight: 700,
+                      minWidth: 16,
+                      height: 16,
+                      borderRadius: 999,
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      padding: "0 4px",
+                    }}
+                  >
+                    {unreadMessages > 9 ? "9+" : unreadMessages}
+                  </span>
+                )}
+              </span>
               Messagerie
             </a>
             <a

@@ -11,6 +11,7 @@ import { AccountEditPage } from "./AccountEditPage";
 import { MessagesPage } from "./MessagesPage";
 import { AuthPage } from "./AuthPage";
 import { authStore, useAuth } from "../auth-store";
+import { messagesApi } from "../messages-api";
 import { apiRequest } from "../../shared/api";
 import {
   buildCategoryParentNames,
@@ -44,6 +45,25 @@ export function StorefrontPage() {
     null,
   );
   const [loading, setLoading] = useState(true);
+  const [unreadMessages, setUnreadMessages] = useState(0);
+
+  useEffect(() => {
+    if (!auth) {
+      setUnreadMessages(0);
+      return;
+    }
+    const loadUnread = async () => {
+      try {
+        const res = await messagesApi.unreadCount();
+        setUnreadMessages(res.count);
+      } catch {
+        // non connecté ou backend indisponible
+      }
+    };
+    void loadUnread();
+    const interval = setInterval(() => void loadUnread(), 15000);
+    return () => clearInterval(interval);
+  }, [auth]);
 
   useEffect(() => {
     void authStore.consumeAuthCallback().then((ok) => {
@@ -196,6 +216,7 @@ export function StorefrontPage() {
         onNavigateAbout={handleGoToAbout}
         onNavigateAccount={handleGoToAccount}
         onNavigateMessages={handleGoToMessages}
+        unreadMessages={unreadMessages}
         onGoToCart={handleGoToCart}
       />
 

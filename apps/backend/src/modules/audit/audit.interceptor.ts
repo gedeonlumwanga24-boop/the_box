@@ -26,7 +26,7 @@ const describe = (method: string, path: string): string => {
   const plural = resource.endsWith("s") ? resource : `${resource}s`;
 
   if (method === "POST") {
-    if (parts[2] === "reply") return "Réponse à un message";
+    if (parts[parts.length - 1] === "reply") return "Réponse à une conversation";
     return `Création d'un(e) ${resource}`;
   }
   if (method === "PATCH" || method === "PUT") return `Modification d'un(e) ${resource}`;

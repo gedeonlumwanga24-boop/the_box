@@ -1,5 +1,9 @@
-import { useEffect, useState } from "react";
-import { adminApi, type AdminMessage } from "../admin-api";
+import { useCallback, useEffect, useRef, useState } from "react";
+import {
+  adminApi,
+  type AdminConversation,
+  type AdminThread,
+} from "../admin-api";
 
 type AdminMessagesPageProps = {
   onChanged: () => void;
@@ -9,93 +13,61 @@ const formatDateTime = (value: string) =>
   new Date(value).toLocaleString("fr-FR", {
     day: "2-digit",
     month: "2-digit",
-    year: "numeric",
     hour: "2-digit",
     minute: "2-digit",
   });
 
-const statusBadge = (status: string | null) => {
-  if (status === "pending" || status === "non lu") {
-    return (
-      <span
-        style={{
-          background: "#fee2e2",
-          color: "#991b1b",
-          padding: "0.1rem 0.5rem",
-          borderRadius: 4,
-          fontSize: "0.75rem",
-          fontWeight: "bold",
-        }}
-      >
-        Non lu
-      </span>
-    );
+const formatTime = (value: string) =>
+  new Date(value).toLocaleTimeString("fr-FR", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+
+const statusBadge = (status: string, unread: number) => {
+  if (unread > 0 || status === "pending") {
+    return <span className="badge badge-error">{unread > 0 ? `${unread} nouveau(x)` : "Nouveau"}</span>;
   }
-  if (status === "lu") {
-    return (
-      <span
-        style={{
-          background: "#fef9c3",
-          color: "#854d0e",
-          padding: "0.1rem 0.5rem",
-          borderRadius: 4,
-          fontSize: "0.75rem",
-          fontWeight: "bold",
-        }}
-      >
-        Lu
-      </span>
-    );
-  }
-  if (status === "répondu") {
-    return (
-      <span
-        style={{
-          background: "#dcfce7",
-          color: "#166534",
-          padding: "0.1rem 0.5rem",
-          borderRadius: 4,
-          fontSize: "0.75rem",
-          fontWeight: "bold",
-        }}
-      >
-        Répondu
-      </span>
-    );
-  }
-  return null;
+  if (status === "lu") return <span className="badge badge-pending">Lu</span>;
+  if (status === "répondu") return <span className="badge badge-success">Répondu</span>;
+  return <span className="badge badge-muted">{status}</span>;
 };
 
 export function AdminMessagesPage({ onChanged }: AdminMessagesPageProps) {
-  const [messages, setMessages] = useState<AdminMessage[]>([]);
+  const [conversations, setConversations] = useState<AdminConversation[]>([]);
+  const [thread, setThread] = useState<AdminThread | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [selected, setSelected] = useState<AdminMessage | null>(null);
   const [reply, setReply] = useState("");
   const [sending, setSending] = useState(false);
+  const threadEndRef = useRef<HTMLDivElement | null>(null);
 
-  const load = async () => {
-    setLoading(true);
+  const loadConversations = useCallback(async () => {
     try {
-      setMessages(await adminApi.messages.list());
+      setConversations(await adminApi.messages.list());
       setError(null);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de chargement");
     } finally {
       setLoading(false);
     }
-  };
-
-  useEffect(() => {
-    void load();
   }, []);
 
-  const openConversation = async (id: number) => {
+  useEffect(() => {
+    void loadConversations();
+    const interval = setInterval(() => void loadConversations(), 15000);
+    return () => clearInterval(interval);
+  }, [loadConversations]);
+
+  useEffect(() => {
+    threadEndRef.current?.scrollIntoView({ behavior: "smooth" });
+  }, [thread?.messages.length]);
+
+  const openThread = async (key: string) => {
     try {
-      const message = await adminApi.messages.get(id);
-      setSelected(message);
-      setReply(message.adminResponse ?? "");
-      await load();
+      const data = await adminApi.messages.get(key);
+      setThread(data);
+      setReply("");
+      await loadConversations();
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur");
@@ -104,13 +76,28 @@ export function AdminMessagesPage({ onChanged }: AdminMessagesPageProps) {
 
   const handleReply = async (event: React.FormEvent) => {
     event.preventDefault();
-    if (!selected || !reply.trim()) return;
+    if (!thread || !reply.trim()) return;
     setSending(true);
     try {
-      const updated = await adminApi.messages.reply(selected.id, reply.trim());
-      setSelected({ ...selected, ...updated });
-      setReply(updated.adminResponse ?? reply);
-      await load();
+      const sent = await adminApi.messages.reply(thread.conversation.key, reply.trim());
+      setThread((t) =>
+        t
+          ? {
+              ...t,
+              messages: [
+                ...t.messages,
+                {
+                  id: sent.id,
+                  isAdmin: true,
+                  text: sent.text,
+                  createdAt: sent.createdAt,
+                },
+              ],
+            }
+          : t,
+      );
+      setReply("");
+      await loadConversations();
       onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur lors de l'envoi");
@@ -119,189 +106,170 @@ export function AdminMessagesPage({ onChanged }: AdminMessagesPageProps) {
     }
   };
 
-  if (selected) {
+  // ─── Vue conversation ouverte ───
+  if (thread) {
+    const conv = thread.conversation;
     return (
-      <div className="admin-card">
+      <div className="admin-card" style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 220px)", minHeight: 480 }}>
         <div className="admin-card-header">
-          <h3 className="admin-card-title">
-            Conversation — {selected.name ?? "Expéditeur inconnu"}
-          </h3>
+          <div>
+            <h3 className="admin-card-title">
+              {conv.name ?? conv.email ?? "Conversation client"}
+            </h3>
+            <span style={{ fontSize: "0.78rem", color: "#6b7280" }}>
+              {conv.email ?? ""}
+              {conv.subject ? ` — ${conv.subject}` : ""}
+            </span>
+          </div>
           <button
             type="button"
             className="btn-primary-sm"
-            style={{ border: "none", cursor: "pointer", font: "inherit", background: "#6b7280" }}
-            onClick={() => setSelected(null)}
+            style={{ background: "#6b7280", border: "none", cursor: "pointer" }}
+            onClick={() => setThread(null)}
           >
+            <i className="fa-solid fa-arrow-left" style={{ marginRight: 6 }} />
             Retour
           </button>
         </div>
-        <div style={{ padding: "1.5rem", maxWidth: 720 }}>
+
+        <div style={{ flex: 1, overflowY: "auto", padding: "1.25rem", background: "#f8fafc" }}>
           {error && <div className="admin-alert admin-alert-error">{error}</div>}
-
-          <div style={{ marginBottom: "1rem", fontSize: "0.85rem", color: "#6b7280" }}>
-            {formatDateTime(selected.createdAt)}
-            {selected.subject ? ` — ${selected.subject}` : ""}
+          <div style={{ display: "flex", flexDirection: "column", gap: "0.75rem" }}>
+            {thread.messages.map((m) => (
+              <div
+                key={m.id}
+                style={{
+                  display: "flex",
+                  justifyContent: m.isAdmin ? "flex-end" : "flex-start",
+                }}
+              >
+                <div
+                  style={{
+                    maxWidth: "70%",
+                    padding: "0.7rem 1rem",
+                    borderRadius: 14,
+                    borderBottomRightRadius: m.isAdmin ? 4 : 14,
+                    borderBottomLeftRadius: m.isAdmin ? 14 : 4,
+                    background: m.isAdmin ? "#1e3a8a" : "#ffffff",
+                    color: m.isAdmin ? "#fff" : "#1f2937",
+                    border: m.isAdmin ? "none" : "1px solid #e5e7eb",
+                    boxShadow: "0 1px 2px rgba(0,0,0,0.05)",
+                  }}
+                >
+                  <p style={{ margin: 0, fontSize: "0.9rem", whiteSpace: "pre-wrap" }}>
+                    {m.text}
+                  </p>
+                  <span
+                    style={{
+                      display: "block",
+                      fontSize: "0.68rem",
+                      marginTop: 4,
+                      opacity: 0.65,
+                      textAlign: "right",
+                    }}
+                  >
+                    {formatTime(m.createdAt)}
+                  </span>
+                </div>
+              </div>
+            ))}
+            <div ref={threadEndRef} />
           </div>
-
-          <div
-            style={{
-              background: "#f8fafc",
-              border: "1px solid #e2e8f0",
-              borderRadius: 12,
-              padding: "1rem 1.25rem",
-              marginBottom: "1.5rem",
-              whiteSpace: "pre-wrap",
-            }}
-          >
-            <strong>{selected.name}</strong>
-            {selected.email ? ` (${selected.email})` : ""}
-            <p style={{ margin: "0.5rem 0 0" }}>{selected.message}</p>
-          </div>
-
-          {selected.adminResponse && (
-            <div
-              style={{
-                background: "#eff6ff",
-                border: "1px solid #bfdbfe",
-                borderRadius: 12,
-                padding: "1rem 1.25rem",
-                marginBottom: "1.5rem",
-                whiteSpace: "pre-wrap",
-              }}
-            >
-              <strong>Votre réponse</strong>
-              <p style={{ margin: "0.5rem 0 0" }}>{selected.adminResponse}</p>
-              {selected.respondedAt && (
-                <p style={{ margin: "0.5rem 0 0", fontSize: "0.75rem", color: "#6b7280" }}>
-                  Envoyée le {formatDateTime(selected.respondedAt)}
-                </p>
-              )}
-            </div>
-          )}
-
-          <form onSubmit={handleReply}>
-            <div className="admin-form-group">
-              <label className="admin-label" htmlFor="reply">
-                {selected.adminResponse ? "Modifier la réponse" : "Répondre"}
-              </label>
-              <textarea
-                id="reply"
-                className="admin-textarea"
-                rows={5}
-                value={reply}
-                onChange={(e) => setReply(e.target.value)}
-                placeholder="Écrivez votre réponse au client..."
-                required
-              />
-            </div>
-            <button
-              type="submit"
-              className="btn-primary-sm"
-              style={{ padding: "0.75rem 2rem", border: "none", cursor: "pointer" }}
-              disabled={sending}
-            >
-              {sending ? "Envoi..." : "Envoyer la réponse"}
-            </button>
-          </form>
         </div>
+
+        <form
+          onSubmit={handleReply}
+          style={{
+            display: "flex",
+            gap: "0.75rem",
+            padding: "1rem 1.25rem",
+            borderTop: "1px solid var(--admin-border)",
+            background: "#fff",
+          }}
+        >
+          <input
+            className="admin-input"
+            value={reply}
+            onChange={(e) => setReply(e.target.value)}
+            placeholder="Écrire une réponse..."
+            required
+          />
+          <button
+            type="submit"
+            className="btn-primary-sm"
+            disabled={sending || !reply.trim()}
+            style={{ padding: "0.6rem 1.4rem", whiteSpace: "nowrap" }}
+          >
+            <i className="fa-solid fa-paper-plane" style={{ marginRight: 6 }} />
+            {sending ? "Envoi..." : "Envoyer"}
+          </button>
+        </form>
       </div>
     );
   }
 
+  // ─── Vue liste des conversations ───
   return (
     <div className="admin-card">
       <div className="admin-card-header">
-        <h3 className="admin-card-title">Messages de contact</h3>
+        <h3 className="admin-card-title">
+          <i className="fa-solid fa-comments" style={{ marginRight: 8, color: "#1e3a8a" }} />
+          Conversations clients
+        </h3>
+        <span style={{ fontSize: "0.8rem", color: "#6b7280" }}>
+          Actualisation automatique toutes les 15s
+        </span>
       </div>
 
-      {error && <div className="admin-alert admin-alert-error" style={{ margin: "1rem 1.5rem 0" }}>{error}</div>}
-
-      <div className="admin-table-wrapper">
-        <table className="admin-table">
-          <thead>
-            <tr>
-              <th>Date</th>
-              <th>Statut</th>
-              <th>Expéditeur</th>
-              <th>Email</th>
-              <th>Message</th>
-              <th>Actions</th>
-            </tr>
-          </thead>
-          <tbody>
-            {loading ? (
+      {loading ? (
+        <p style={{ padding: "2rem", color: "#6b7280" }}>Chargement...</p>
+      ) : (
+        <div className="admin-table-wrapper">
+          <table className="admin-table">
+            <thead>
               <tr>
-                <td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>
-                  Chargement...
-                </td>
+                <th>Client</th>
+                <th>Dernier message</th>
+                <th>Messages</th>
+                <th>Statut</th>
+                <th>Dernière activité</th>
+                <th></th>
               </tr>
-            ) : messages.length === 0 ? (
-              <tr>
-                <td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>
-                  Aucun message reçu pour le moment.
-                </td>
-              </tr>
-            ) : (
-              messages.map((message) => (
-                <tr
-                  key={message.id}
-                  style={
-                    message.status !== "lu" && message.status !== "répondu"
-                      ? { backgroundColor: "#f0f9ff" }
-                      : undefined
-                  }
-                >
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    {formatDateTime(message.createdAt)}
-                  </td>
-                  <td>{statusBadge(message.status)}</td>
-                  <td style={{ whiteSpace: "nowrap" }}>
-                    <strong>{message.name ?? "-"}</strong>
-                  </td>
-                  <td>
-                    {message.email ? (
-                      <a href={`mailto:${message.email}`} style={{ color: "#2563eb" }}>
-                        {message.email}
-                      </a>
-                    ) : (
-                      "-"
-                    )}
-                  </td>
-                  <td
-                    style={{
-                      maxWidth: 300,
-                      overflow: "hidden",
-                      textOverflow: "ellipsis",
-                      whiteSpace: "nowrap",
-                    }}
-                  >
-                    {message.message}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      onClick={() => void openConversation(message.id)}
-                      style={{
-                        padding: "0.25rem 0.5rem",
-                        background: "#000",
-                        color: "#fff",
-                        border: "none",
-                        textDecoration: "none",
-                        borderRadius: 4,
-                        cursor: "pointer",
-                        font: "inherit",
-                        fontSize: "0.8rem",
-                      }}
-                    >
-                      Conversation
-                    </button>
+            </thead>
+            <tbody>
+              {conversations.length === 0 ? (
+                <tr>
+                  <td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>
+                    Aucune conversation pour le moment.
                   </td>
                 </tr>
-              ))
-            )}
-          </tbody>
-        </table>
-      </div>
+              ) : (
+                conversations.map((conv) => (
+                  <tr key={conv.key} style={{ cursor: "pointer" }} onClick={() => void openThread(conv.key)}>
+                    <td>
+                      <div style={{ fontWeight: 600 }}>{conv.name ?? "Client"}</div>
+                      <div style={{ fontSize: "0.75rem", color: "#9ca3af" }}>{conv.email ?? "—"}</div>
+                    </td>
+                    <td style={{ maxWidth: 320 }}>
+                      <span style={{ fontSize: "0.85rem", color: "#374151" }}>
+                        {conv.lastMessage ?? "—"}
+                      </span>
+                    </td>
+                    <td>{conv.messagesCount}</td>
+                    <td>{statusBadge(conv.status, conv.unreadCount)}</td>
+                    <td style={{ whiteSpace: "nowrap" }}>{formatDateTime(conv.lastAt)}</td>
+                    <td>
+                      <button type="button" className="btn-icon text-blue" title="Ouvrir">
+                        <i className="fa-solid fa-comment-dots" />
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
+        </div>
+      )}
     </div>
   );
 }

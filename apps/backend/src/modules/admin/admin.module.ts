@@ -21,6 +21,8 @@ import { AdminConfigService } from "./admin-config.service";
 import { AdminUploadController } from "./admin-upload.controller";
 import { AdminManageController } from "./admin-manage.controller";
 import { AdminManageService } from "./admin-manage.service";
+import { AdminErrorsController } from "./admin-errors.controller";
+import { AdminErrorsService } from "./admin-errors.service";
 
 @Module({
   imports: [PrismaModule, AuthModule, AuditModule],
@@ -34,6 +36,7 @@ import { AdminManageService } from "./admin-manage.service";
     AdminConfigController,
     AdminUploadController,
     AdminManageController,
+    AdminErrorsController,
   ],
   providers: [
     AdminProductsService,
@@ -44,6 +47,7 @@ import { AdminManageService } from "./admin-manage.service";
     AdminMessagesService,
     AdminConfigService,
     AdminManageService,
+    AdminErrorsService,
     { provide: APP_INTERCEPTOR, useClass: AuditInterceptor },
   ],
 })

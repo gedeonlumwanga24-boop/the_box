@@ -1,6 +1,16 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from "@nestjs/common";
+import {
+  Body,
+  Controller,
+  Get,
+  Param,
+  Post,
+  Req,
+  UseGuards,
+} from "@nestjs/common";
 import { AdminGuard } from "./admin.guard";
 import { AdminMessagesService } from "./admin-messages.service";
+
+type AdminActor = { id: number; name: string; email: string; role: string };
 
 @Controller("admin/messages")
 @UseGuards(AdminGuard)
@@ -12,16 +22,21 @@ export class AdminMessagesController {
     return this.service.findAll();
   }
 
-  @Get(":id")
-  findOne(@Param("id", ParseIntPipe) id: number) {
-    return this.service.findOne(id);
+  @Get(":key")
+  findThread(@Param("key") key: string) {
+    return this.service.findThread(decodeURIComponent(key));
   }
 
-  @Post(":id/reply")
+  @Post(":key/reply")
   reply(
-    @Param("id", ParseIntPipe) id: number,
+    @Param("key") key: string,
     @Body() body: { reply?: string },
+    @Req() req: { admin: AdminActor },
   ) {
-    return this.service.reply(id, body.reply ?? "");
+    return this.service.reply(
+      decodeURIComponent(key),
+      body.reply ?? "",
+      req.admin.name,
+    );
   }
 }

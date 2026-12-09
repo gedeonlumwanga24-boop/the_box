@@ -75,16 +75,50 @@ export type AdminClient = {
   createdAt: string;
 };
 
-export type AdminMessage = {
-  id: number;
+export type AdminConversation = {
+  key: string;
+  userId: number | null;
   name: string | null;
   email: string | null;
   subject: string | null;
-  message: string | null;
-  status: string | null;
-  adminResponse?: string | null;
-  respondedAt?: string | null;
+  lastMessage: string | null;
+  lastAt: string;
+  status: string;
+  unreadCount: number;
+  messagesCount: number;
+};
+
+export type AdminThreadMessage = {
+  id: number;
+  isAdmin: boolean;
+  text: string;
   createdAt: string;
+};
+
+export type AdminThread = {
+  conversation: Omit<AdminConversation, "messagesCount" | "unreadCount">;
+  messages: AdminThreadMessage[];
+};
+
+export type AdminErrorEntry = {
+  id: number;
+  message: string;
+  stackTrace: string | null;
+  url: string | null;
+  method: string | null;
+  ipAddress: string | null;
+  status: string | null;
+  createdAt: string;
+};
+
+export type AdminErrorsData = {
+  stats: {
+    total: number;
+    today: number;
+    week: number;
+    topUrls: { url: string | null; count: number }[];
+  };
+  errors: AdminErrorEntry[];
 };
 
 export type AdminUser = {
@@ -214,13 +248,24 @@ export const adminApi = {
   },
 
   messages: {
-    list: () => adminRequest<AdminMessage[]>("/admin/messages"),
-    get: (id: number) => adminRequest<AdminMessage>(`/admin/messages/${id}`),
-    reply: (id: number, reply: string) =>
-      adminRequest<AdminMessage>(`/admin/messages/${id}/reply`, {
-        method: "POST",
-        body: JSON.stringify({ reply }),
-      }),
+    list: () => adminRequest<AdminConversation[]>("/admin/messages"),
+    get: (key: string) =>
+      adminRequest<AdminThread>(`/admin/messages/${encodeURIComponent(key)}`),
+    reply: (key: string, reply: string) =>
+      adminRequest<AdminThreadMessage>(
+        `/admin/messages/${encodeURIComponent(key)}/reply`,
+        {
+          method: "POST",
+          body: JSON.stringify({ reply }),
+        },
+      ),
+  },
+
+  errors: {
+    list: () => adminRequest<AdminErrorsData>("/admin/errors"),
+    remove: (id: number) =>
+      adminRequest(`/admin/errors/${id}`, { method: "DELETE" }),
+    clear: () => adminRequest<{ deleted: number }>("/admin/errors", { method: "DELETE" }),
   },
 
   admins: {

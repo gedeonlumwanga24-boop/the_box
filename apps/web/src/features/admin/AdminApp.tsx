@@ -10,6 +10,7 @@ import { AdminConfigPage } from "./pages/AdminConfigPage";
 import { AdminPlaceholderPage } from "./pages/AdminPlaceholderPage";
 import { AdminAdminsPage } from "./pages/AdminAdminsPage";
 import { AdminAuditPage } from "./pages/AdminAuditPage";
+import { AdminErrorsPage } from "./pages/AdminErrorsPage";
 import { authStore, useAuth } from "../client/auth-store";
 
 export type AdminView =
@@ -272,13 +273,17 @@ export function AdminApp({ onExit }: AdminAppProps) {
       case "clients":
         return <AdminClientsPage key={refreshKey} onChanged={refresh} />;
       case "messages":
-        return <AdminMessagesPage key={refreshKey} onChanged={refresh} />;
+        // pas de key={refreshKey} : la page gère son propre polling,
+        // sinon le fil de discussion ouvert serait démonté à chaque refresh
+        return <AdminMessagesPage onChanged={refresh} />;
       case "config":
         return <AdminConfigPage />;
       case "admins":
         return <AdminAdminsPage />;
       case "audit":
         return <AdminAuditPage />;
+      case "errors":
+        return <AdminErrorsPage />;
       default:
         return <AdminPlaceholderPage title={viewTitles[view]} />;
     }

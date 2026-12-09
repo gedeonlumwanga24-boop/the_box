@@ -1,25 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-
-type ChatMessage = {
-  id: string;
-  text: string;
-  isAdmin: boolean;
-  createdAt: string;
-  read?: boolean;
-};
-
-const STORAGE_KEY = "thebox-messages";
-
-const readMessages = (): ChatMessage[] => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return [];
-    const parsed = JSON.parse(raw);
-    return Array.isArray(parsed) ? (parsed as ChatMessage[]) : [];
-  } catch {
-    return [];
-  }
-};
+import { messagesApi, type ChatMessage } from "../messages-api";
 
 const formatTime = (value: string) => {
   const date = new Date(value);
@@ -38,36 +18,50 @@ type MessagesPageProps = {
 };
 
 export function MessagesPage({ onBackToAccount }: MessagesPageProps) {
-  const [messages, setMessages] = useState<ChatMessage[]>(readMessages);
+  const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [draft, setDraft] = useState("");
   const [mobileDraft, setMobileDraft] = useState("");
+  const [sending, setSending] = useState(false);
+  const [error, setError] = useState<string | null>(null);
   const chatRef = useRef<HTMLDivElement | null>(null);
+
+  const loadMessages = async () => {
+    try {
+      setMessages(await messagesApi.list());
+      setError(null);
+    } catch {
+      // session expirée ou backend indisponible : on garde l'état actuel
+    }
+  };
+
+  useEffect(() => {
+    void loadMessages();
+    const interval = setInterval(() => void loadMessages(), 8000);
+    return () => clearInterval(interval);
+  }, []);
 
   useEffect(() => {
     const el = chatRef.current;
     if (el) el.scrollTop = el.scrollHeight;
   }, [messages]);
 
-  const sendMessage = (text: string) => {
+  const sendMessage = async (text: string) => {
     const trimmed = text.trim();
-    if (!trimmed) return;
-    const next = [
-      ...messages,
-      {
-        id: `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
-        text: trimmed,
-        isAdmin: false,
-        createdAt: new Date().toISOString(),
-      },
-    ];
-    setMessages(next);
+    if (!trimmed || sending) return;
+    setSending(true);
     try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    } catch {
-      // stockage indisponible
+      const sent = await messagesApi.send(trimmed);
+      setMessages((prev) =>
+        prev.some((m) => m.id === sent.id) ? prev : [...prev, sent],
+      );
+      setError(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Envoi impossible");
+    } finally {
+      setSending(false);
+      setDraft("");
+      setMobileDraft("");
     }
-    setDraft("");
-    setMobileDraft("");
   };
 
   return (
@@ -121,6 +115,11 @@ export function MessagesPage({ onBackToAccount }: MessagesPageProps) {
             id="chatContainer"
             style={{ scrollbarWidth: "thin", scrollbarColor: "#cbd5e1 transparent" }}
           >
+            {error && (
+              <div className="mb-4 rounded-xl bg-red-50 border border-red-200 text-red-700 text-sm px-4 py-3">
+                {error}
+              </div>
+            )}
             {messages.length === 0 ? (
               <div className="flex flex-col items-center justify-center h-full text-center px-4">
                 <div className="w-20 h-20 bg-gray-100 rounded-full flex items-center justify-center mb-4">
