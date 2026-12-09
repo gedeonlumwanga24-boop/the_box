@@ -220,8 +220,9 @@ export function StorefrontPage() {
         const lines = order.items
           .map((i) => `• ${i.quantity}× ${i.name} — ${i.unitPrice * i.quantity} CDF`)
           .join("\n");
+        const siteUrl = window.location.origin;
         const text = encodeURIComponent(
-          `Bonjour The Box,\n\nJe souhaite confirmer ma commande #${order.reference} :\n\n${lines}\n\nTotal : ${order.total.toLocaleString("fr-FR")} CDF\nLivraison : ${order.adresse}\n\nMerci.`,
+          `Bonjour The Box,\n\nJe souhaite confirmer ma commande #${order.reference} passée sur ${siteUrl} :\n\n${lines}\n\nTotal : ${order.total.toLocaleString("fr-FR")} CDF\nLivraison : ${order.adresse}\n\nMerci de me confirmer la disponibilité et les modalités de paiement.\n\n— ${delivery.name ?? ""} (${delivery.telephone})`,
         );
         window.open(`https://wa.me/243970297987?text=${text}`, "_blank");
         setView("account");
