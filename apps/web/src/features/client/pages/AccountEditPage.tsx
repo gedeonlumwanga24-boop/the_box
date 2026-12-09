@@ -1,14 +1,27 @@
 import { useState } from "react";
 import { profileStore, useProfile, type Profile } from "../profile-store";
+import { authStore, useAuth } from "../auth-store";
 
 type AccountEditPageProps = {
   onBackToAccount: () => void;
 };
 
 export function AccountEditPage({ onBackToAccount }: AccountEditPageProps) {
+  const auth = useAuth();
   const profile = useProfile();
-  const [form, setForm] = useState<Profile>(profile);
+  const initial: Profile = auth?.user
+    ? {
+        name: auth.user.name,
+        email: auth.user.email,
+        telephone: auth.user.telephone ?? "",
+        adresse: auth.user.adresse ?? "",
+        ville: auth.user.ville ?? "",
+      }
+    : profile;
+  const [form, setForm] = useState<Profile>(initial);
   const [saved, setSaved] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   const update = (field: keyof Profile) => (
     event: React.ChangeEvent<HTMLInputElement>,
@@ -17,10 +30,27 @@ export function AccountEditPage({ onBackToAccount }: AccountEditPageProps) {
     setForm((current) => ({ ...current, [field]: event.target.value }));
   };
 
-  const handleSubmit = (event: React.FormEvent) => {
+  const handleSubmit = async (event: React.FormEvent) => {
     event.preventDefault();
-    profileStore.saveProfile(form);
-    setSaved(true);
+    setError(null);
+    setSaving(true);
+    try {
+      if (auth?.token) {
+        await authStore.updateProfile({
+          name: form.name,
+          telephone: form.telephone,
+          adresse: form.adresse,
+          ville: form.ville,
+        });
+      } else {
+        profileStore.saveProfile(form);
+      }
+      setSaved(true);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Erreur lors de l'enregistrement");
+    } finally {
+      setSaving(false);
+    }
   };
 
   return (
@@ -47,6 +77,12 @@ export function AccountEditPage({ onBackToAccount }: AccountEditPageProps) {
           </p>
         </div>
       </div>
+
+      {error && (
+        <div className="alert-error" style={{ maxWidth: 600, margin: "0 auto 1.5rem" }}>
+          {error}
+        </div>
+      )}
 
       {saved && (
         <div className="alert-success" style={{ maxWidth: 600, margin: "0 auto 1.5rem" }}>
@@ -131,8 +167,13 @@ export function AccountEditPage({ onBackToAccount }: AccountEditPageProps) {
               />
             </div>
 
-            <button type="submit" className="auth-submit" style={{ marginTop: "1.5rem" }}>
-              Enregistrer les modifications
+            <button
+              type="submit"
+              className="auth-submit"
+              style={{ marginTop: "1.5rem" }}
+              disabled={saving}
+            >
+              {saving ? "Enregistrement..." : "Enregistrer les modifications"}
             </button>
           </form>
         </div>

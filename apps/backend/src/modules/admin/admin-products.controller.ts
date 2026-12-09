@@ -7,10 +7,13 @@ import {
   ParseIntPipe,
   Patch,
   Post,
+  UseGuards,
 } from "@nestjs/common";
+import { AdminGuard } from "./admin.guard";
 import { AdminProductsService } from "./admin-products.service";
 
 @Controller("admin/products")
+@UseGuards(AdminGuard)
 export class AdminProductsController {
   constructor(private readonly adminProductsService: AdminProductsService) {}
 

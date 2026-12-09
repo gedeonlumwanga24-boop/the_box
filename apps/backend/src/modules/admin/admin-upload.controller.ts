@@ -3,6 +3,7 @@ import {
   Controller,
   Post,
   UploadedFile,
+  UseGuards,
   UseInterceptors,
 } from "@nestjs/common";
 import { FileInterceptor } from "@nestjs/platform-express";
@@ -10,6 +11,7 @@ import { diskStorage } from "multer";
 import { randomBytes } from "crypto";
 import { existsSync, mkdirSync } from "fs";
 import { extname, join } from "path";
+import { AdminGuard } from "./admin.guard";
 
 export const uploadsDir = join(process.cwd(), "uploads");
 
@@ -20,6 +22,7 @@ const ensureUploadsDir = () => {
 };
 
 @Controller("admin/upload")
+@UseGuards(AdminGuard)
 export class AdminUploadController {
   @Post()
   @UseInterceptors(

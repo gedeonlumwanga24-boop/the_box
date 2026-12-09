@@ -1,7 +1,9 @@
-import { Body, Controller, Get, Param, ParseIntPipe, Post } from "@nestjs/common";
+import { Body, Controller, Get, Param, ParseIntPipe, Post, UseGuards } from "@nestjs/common";
+import { AdminGuard } from "./admin.guard";
 import { AdminMessagesService } from "./admin-messages.service";
 
 @Controller("admin/messages")
+@UseGuards(AdminGuard)
 export class AdminMessagesController {
   constructor(private readonly service: AdminMessagesService) {}
 

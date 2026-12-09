@@ -8,9 +8,10 @@ const formatPrice = (value: number) =>
 
 type CartPageProps = {
   onBackToCatalog: () => void;
+  onGoToLogin?: () => void;
 };
 
-export function CartPage({ onBackToCatalog }: CartPageProps) {
+export function CartPage({ onBackToCatalog, onGoToLogin }: CartPageProps) {
   const items = useCartItems();
 
   const total = items.reduce(
@@ -142,13 +143,13 @@ export function CartPage({ onBackToCatalog }: CartPageProps) {
                 Veuillez vous connecter pour renseigner vos informations de
                 livraison et passer commande.
               </p>
-              <a
-                href="#"
-                onClick={(event) => event.preventDefault()}
+              <button
+                type="button"
+                onClick={onGoToLogin}
                 className="inline-block w-full bg-black text-white font-semibold py-3 rounded-lg hover:bg-gray-900"
               >
                 Se connecter
-              </a>
+              </button>
             </div>
 
             <button

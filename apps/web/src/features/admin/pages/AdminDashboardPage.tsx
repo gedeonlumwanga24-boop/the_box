@@ -49,6 +49,45 @@ const formatDateTime = (value: string) =>
     minute: "2-digit",
   });
 
+// Palette moderne type adminkit
+const CHART_COLORS = {
+  indigo: "rgb(30, 58, 138)",
+  indigoSoft: "rgba(30, 58, 138, 0.10)",
+  blue: "rgb(59, 130, 246)",
+  blueSoft: "rgba(59, 130, 246, 0.10)",
+  sky: "rgb(125, 211, 252)",
+  slate: "rgb(100, 116, 139)",
+};
+
+const baseScales = {
+  x: {
+    grid: { display: false },
+    ticks: { color: "#9ca3af", font: { size: 11 } },
+    border: { display: false },
+  },
+  y: {
+    beginAtZero: true,
+    grid: { color: "rgba(148, 163, 184, 0.15)" },
+    ticks: { color: "#9ca3af", font: { size: 11 }, padding: 8 },
+    border: { display: false },
+  },
+};
+
+const basePlugins = {
+  legend: {
+    labels: { color: "#6b7280", font: { size: 11 }, boxWidth: 10, boxHeight: 10, usePointStyle: true },
+  },
+  tooltip: {
+    backgroundColor: "#1f2937",
+    titleColor: "#f9fafb",
+    bodyColor: "#e5e7eb",
+    padding: 10,
+    cornerRadius: 10,
+    displayColors: true,
+    boxPadding: 4,
+  },
+};
+
 const statutBadge = (statut: string) => {
   if (statut === "en_attente") return { cls: "badge-pending", label: "En attente" };
   if (statut === "terminee" || statut === "livree")
@@ -87,18 +126,19 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               {
                 label: "Ventes (CDF)",
                 data: data.charts.sales.data,
-                backgroundColor: "rgba(37, 99, 235, 0.6)",
-                borderColor: "rgb(37, 99, 235)",
-                borderWidth: 1,
-                borderRadius: 4,
+                backgroundColor: CHART_COLORS.indigo,
+                hoverBackgroundColor: CHART_COLORS.blue,
+                borderRadius: 6,
+                borderSkipped: false,
+                maxBarThickness: 36,
               },
             ],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { display: false } },
-            scales: { y: { beginAtZero: true, grid: { color: "rgba(0,0,0,0.05)" } } },
+            plugins: { ...basePlugins, legend: { display: false } },
+            scales: baseScales,
           },
         }),
       );
@@ -114,30 +154,32 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               {
                 label: "Visiteurs Uniques",
                 data: data.charts.traffic.visitors,
-                borderColor: "rgb(37, 99, 235)",
-                backgroundColor: "rgba(37, 99, 235, 0.08)",
+                borderColor: CHART_COLORS.blue,
+                backgroundColor: CHART_COLORS.blueSoft,
                 fill: true,
-                tension: 0.4,
-                pointRadius: 4,
-                pointBackgroundColor: "rgb(37, 99, 235)",
+                tension: 0.45,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                borderWidth: 2.5,
               },
               {
                 label: "Vues de pages",
                 data: data.charts.traffic.pageViews,
-                borderColor: "rgb(16, 185, 129)",
-                backgroundColor: "rgba(16, 185, 129, 0.08)",
+                borderColor: CHART_COLORS.sky,
+                backgroundColor: "rgba(125, 211, 252, 0.10)",
                 fill: true,
-                tension: 0.4,
-                pointRadius: 4,
-                pointBackgroundColor: "rgb(16, 185, 129)",
+                tension: 0.45,
+                pointRadius: 0,
+                pointHoverRadius: 5,
+                borderWidth: 2.5,
               },
             ],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { legend: { position: "top" } },
-            scales: { y: { beginAtZero: true, grid: { color: "rgba(0,0,0,0.05)" } } },
+            plugins: { ...basePlugins, legend: { position: "top", align: "end", labels: { ...basePlugins.legend.labels, boxWidth: 8, boxHeight: 8 } } },
+            scales: baseScales,
           },
         }),
       );
@@ -153,23 +195,22 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               {
                 data: data.charts.orders.data,
                 backgroundColor: [
-                  "rgba(245, 158, 11, 0.75)",
-                  "rgba(16, 185, 129, 0.75)",
-                  "rgba(239, 68, 68, 0.75)",
-                  "rgba(37, 99, 235, 0.75)",
+                  CHART_COLORS.blue,
+                  CHART_COLORS.indigo,
+                  CHART_COLORS.sky,
+                  CHART_COLORS.slate,
+                  "rgb(191, 219, 254)",
                 ],
-                borderWidth: 2,
-                borderColor: "#ffffff",
+                borderWidth: 0,
+                hoverOffset: 8,
               },
             ],
           },
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: {
-              legend: { position: "bottom", labels: { padding: 16 } },
-            },
-            cutout: "65%",
+            plugins: { ...basePlugins, legend: { position: "bottom", labels: { ...basePlugins.legend.labels, padding: 20 } } },
+            cutout: "68%",
           },
         }),
       );

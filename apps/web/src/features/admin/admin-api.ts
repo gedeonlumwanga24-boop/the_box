@@ -1,4 +1,14 @@
 import { apiRequest, apiOrigin } from "../shared/api";
+import { authStore } from "../client/auth-store";
+
+const adminRequest = <T>(path: string, init: RequestInit = {}) =>
+  apiRequest<T>(path, {
+    ...init,
+    headers: {
+      ...(init.headers ?? {}),
+      Authorization: `Bearer ${authStore.getToken() ?? ""}`,
+    },
+  });
 
 export const resolveMedia = (src?: string | null): string => {
   if (!src) return "";
@@ -77,6 +87,40 @@ export type AdminMessage = {
   createdAt: string;
 };
 
+export type AdminUser = {
+  id: number;
+  name: string;
+  email: string;
+  avatar: string | null;
+  createdAt: string;
+  lastActivityAt: string | null;
+};
+
+export type AuditLogEntry = {
+  id: number;
+  adminId: number | null;
+  adminName: string;
+  adminEmail: string;
+  action: string;
+  method: string | null;
+  path: string | null;
+  details: string | null;
+  ipAddress: string | null;
+  statusCode: number | null;
+  createdAt: string;
+};
+
+export type AuditData = {
+  logs: AuditLogEntry[];
+  perAdmin: {
+    adminId: number | null;
+    adminName: string;
+    adminEmail: string;
+    actions: number;
+    lastAt: string;
+  }[];
+};
+
 export type DashboardData = {
   kpis: {
     chiffreAffaires: number;
@@ -108,74 +152,94 @@ export const adminApi = {
   upload: async (file: File): Promise<string> => {
     const form = new FormData();
     form.append("file", file);
-    const res = await apiRequest<{ path: string }>("/admin/upload", {
+    const res = await adminRequest<{ path: string }>("/admin/upload", {
       method: "POST",
       body: form,
     });
     return res.path;
   },
 
-  dashboard: () => apiRequest<DashboardData>("/admin/dashboard"),
+  dashboard: () => adminRequest<DashboardData>("/admin/dashboard"),
 
   products: {
-    list: () => apiRequest<AdminProduct[]>("/admin/products"),
+    list: () => adminRequest<AdminProduct[]>("/admin/products"),
     create: (body: Record<string, unknown>) =>
-      apiRequest<AdminProduct>("/admin/products", {
+      adminRequest<AdminProduct>("/admin/products", {
         method: "POST",
         body: JSON.stringify(body),
       }),
     update: (id: number, body: Record<string, unknown>) =>
-      apiRequest<AdminProduct>(`/admin/products/${id}`, {
+      adminRequest<AdminProduct>(`/admin/products/${id}`, {
         method: "PATCH",
         body: JSON.stringify(body),
       }),
     remove: (id: number) =>
-      apiRequest(`/admin/products/${id}`, { method: "DELETE" }),
+      adminRequest(`/admin/products/${id}`, { method: "DELETE" }),
   },
 
   categories: {
-    list: () => apiRequest<AdminCategory[]>("/admin/categories"),
+    list: () => adminRequest<AdminCategory[]>("/admin/categories"),
     create: (body: Record<string, unknown>) =>
-      apiRequest<AdminCategory>("/admin/categories", {
+      adminRequest<AdminCategory>("/admin/categories", {
         method: "POST",
         body: JSON.stringify(body),
       }),
     update: (id: number, body: Record<string, unknown>) =>
-      apiRequest<AdminCategory>(`/admin/categories/${id}`, {
+      adminRequest<AdminCategory>(`/admin/categories/${id}`, {
         method: "PATCH",
         body: JSON.stringify(body),
       }),
     remove: (id: number) =>
-      apiRequest(`/admin/categories/${id}`, { method: "DELETE" }),
+      adminRequest(`/admin/categories/${id}`, { method: "DELETE" }),
   },
 
   orders: {
-    list: () => apiRequest<AdminOrder[]>("/admin/orders"),
-    get: (id: number) => apiRequest<AdminOrder>(`/admin/orders/${id}`),
+    list: () => adminRequest<AdminOrder[]>("/admin/orders"),
+    get: (id: number) => adminRequest<AdminOrder>(`/admin/orders/${id}`),
   },
 
   clients: {
-    list: () => apiRequest<AdminClient[]>("/admin/clients"),
+    list: () => adminRequest<AdminClient[]>("/admin/clients"),
     remove: (id: number) =>
-      apiRequest(`/admin/clients/${id}`, { method: "DELETE" }),
+      adminRequest(`/admin/clients/${id}`, { method: "DELETE" }),
   },
 
   config: {
-    get: () => apiRequest<Record<string, string>>("/admin/config"),
+    get: () => adminRequest<Record<string, string>>("/admin/config"),
     update: (values: Record<string, string | null>) =>
-      apiRequest<Record<string, string>>("/admin/config", {
+      adminRequest<Record<string, string>>("/admin/config", {
         method: "PUT",
         body: JSON.stringify(values),
       }),
   },
 
   messages: {
-    list: () => apiRequest<AdminMessage[]>("/admin/messages"),
-    get: (id: number) => apiRequest<AdminMessage>(`/admin/messages/${id}`),
+    list: () => adminRequest<AdminMessage[]>("/admin/messages"),
+    get: (id: number) => adminRequest<AdminMessage>(`/admin/messages/${id}`),
     reply: (id: number, reply: string) =>
-      apiRequest<AdminMessage>(`/admin/messages/${id}/reply`, {
+      adminRequest<AdminMessage>(`/admin/messages/${id}/reply`, {
         method: "POST",
         body: JSON.stringify({ reply }),
       }),
+  },
+
+  admins: {
+    list: () => adminRequest<AdminUser[]>("/admin/admins"),
+    create: (body: { name: string; email: string; password: string }) =>
+      adminRequest<AdminUser>("/admin/admins", {
+        method: "POST",
+        body: JSON.stringify(body),
+      }),
+    update: (id: number, body: { name?: string; role?: string }) =>
+      adminRequest<AdminUser>(`/admin/admins/${id}`, {
+        method: "PATCH",
+        body: JSON.stringify(body),
+      }),
+    remove: (id: number) =>
+      adminRequest(`/admin/admins/${id}`, { method: "DELETE" }),
+  },
+
+  audit: {
+    list: () => adminRequest<AuditData>("/admin/audit-logs"),
   },
 };

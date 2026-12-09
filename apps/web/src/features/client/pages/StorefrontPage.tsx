@@ -9,6 +9,8 @@ import { AboutPage } from "./AboutPage";
 import { AccountPage } from "./AccountPage";
 import { AccountEditPage } from "./AccountEditPage";
 import { MessagesPage } from "./MessagesPage";
+import { AuthPage } from "./AuthPage";
+import { authStore, useAuth } from "../auth-store";
 import { apiRequest } from "../../shared/api";
 import {
   buildCategoryParentNames,
@@ -27,9 +29,11 @@ type StorefrontView =
   | "about"
   | "account"
   | "account-edit"
-  | "messages";
+  | "messages"
+  | "login";
 
 export function StorefrontPage() {
+  const auth = useAuth();
   const [categories, setCategories] =
     useState<CategoryNode[]>(fallbackCategories);
   const [products, setProducts] = useState<ProductItem[]>(fallbackProducts);
@@ -40,6 +44,21 @@ export function StorefrontPage() {
     null,
   );
   const [loading, setLoading] = useState(true);
+
+  useEffect(() => {
+    void authStore.consumeAuthCallback().then((ok) => {
+      if (ok) setView("account");
+    });
+  }, []);
+
+  useEffect(() => {
+    if (
+      !auth &&
+      (view === "account" || view === "account-edit" || view === "messages")
+    ) {
+      setView("login");
+    }
+  }, [auth, view]);
 
   useEffect(() => {
     const loadCategories = async () => {
@@ -137,7 +156,13 @@ export function StorefrontPage() {
 
   const handleGoToAccount = () => {
     setSelectedProduct(null);
-    setView("account");
+    setView(auth ? "account" : "login");
+    window.scrollTo({ top: 0 });
+  };
+
+  const handleGoToLogin = () => {
+    setSelectedProduct(null);
+    setView("login");
     window.scrollTo({ top: 0 });
   };
 
@@ -149,7 +174,7 @@ export function StorefrontPage() {
 
   const handleGoToMessages = () => {
     setSelectedProduct(null);
-    setView("messages");
+    setView(auth ? "messages" : "login");
     window.scrollTo({ top: 0 });
   };
 
@@ -195,7 +220,10 @@ export function StorefrontPage() {
         </>
       ) : view === "cart" ? (
         <>
-          <CartPage onBackToCatalog={handleGoToCatalog} />
+          <CartPage
+            onBackToCatalog={handleGoToCatalog}
+            onGoToLogin={handleGoToLogin}
+          />
           <SiteFooter
             onSelectCategory={handleSelectCategory}
             onSearch={handleSearch}
@@ -215,6 +243,17 @@ export function StorefrontPage() {
             onGoToCatalog={handleGoToCatalog}
             onGoToMessages={handleGoToMessages}
             onEditProfile={handleGoToAccountEdit}
+          />
+          <SiteFooter
+            onSelectCategory={handleSelectCategory}
+            onSearch={handleSearch}
+          />
+        </>
+      ) : view === "login" ? (
+        <>
+          <AuthPage
+            onSuccess={handleGoToAccount}
+            onGoToCatalog={handleGoHome}
           />
           <SiteFooter
             onSelectCategory={handleSelectCategory}

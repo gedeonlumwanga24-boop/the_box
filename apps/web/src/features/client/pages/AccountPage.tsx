@@ -1,4 +1,5 @@
 import { useProfile } from "../profile-store";
+import { authStore, useAuth } from "../auth-store";
 
 type OrderProduct = {
   name: string;
@@ -140,7 +141,9 @@ export function AccountPage({
   onGoToMessages,
   onEditProfile,
 }: AccountPageProps) {
+  const auth = useAuth();
   const profile = useProfile();
+  const user = auth?.user;
   const orders: Order[] = [];
 
   return (
@@ -148,9 +151,15 @@ export function AccountPage({
       <div className="acct-header">
         <div className="acct-title-group">
           <h1 className="acct-title">Mon Compte</h1>
-          <p className="acct-subtitle">Bienvenue, {profile.name}</p>
+          <p className="acct-subtitle">
+            Bienvenue, {user?.name ?? profile.name}
+          </p>
         </div>
-        <button type="button" className="btn-logout">
+        <button
+          type="button"
+          className="btn-logout"
+          onClick={() => void authStore.logout()}
+        >
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
             <path d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />
           </svg>
@@ -170,23 +179,27 @@ export function AccountPage({
             <div className="acct-card-body">
               <div className="info-row">
                 <span className="info-label">Nom complet</span>
-                <p className="info-val">{profile.name || "—"}</p>
+                <p className="info-val">{user?.name ?? profile.name ?? "—"}</p>
               </div>
               <div className="info-row">
                 <span className="info-label">Email</span>
-                <p className="info-val">{profile.email || "—"}</p>
+                <p className="info-val">{user?.email ?? profile.email ?? "—"}</p>
               </div>
               <div className="info-row">
                 <span className="info-label">Téléphone</span>
-                <p className="info-val">{profile.telephone || "—"}</p>
+                <p className="info-val">
+                  {user?.telephone ?? profile.telephone ?? "—"}
+                </p>
               </div>
               <div className="info-row">
                 <span className="info-label">Adresse de livraison</span>
-                <p className="info-val">{profile.adresse || "—"}</p>
+                <p className="info-val">
+                  {user?.adresse ?? profile.adresse ?? "—"}
+                </p>
               </div>
               <div className="info-row">
                 <span className="info-label">Ville</span>
-                <p className="info-val">{profile.ville || "—"}</p>
+                <p className="info-val">{user?.ville ?? profile.ville ?? "—"}</p>
               </div>
             </div>
           </div>
