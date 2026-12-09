@@ -6,6 +6,7 @@ import { AdminModule } from "./modules/admin/admin.module";
 import { AuthModule } from "./modules/auth/auth.module";
 import { CatalogModule } from "./modules/catalog/catalog.module";
 import { MessagesModule } from "./modules/messages/messages.module";
+import { OrdersModule } from "./modules/orders/orders.module";
 import { PrismaModule } from "./prisma/prisma.module";
 
 @Module({
@@ -16,6 +17,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     AdminModule,
     AuthModule,
     MessagesModule,
+    OrdersModule,
   ],
   providers: [{ provide: APP_FILTER, useClass: ErrorLogFilter }],
 })

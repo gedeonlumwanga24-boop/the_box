@@ -12,6 +12,10 @@ import { MessagesPage } from "./MessagesPage";
 import { AuthPage } from "./AuthPage";
 import { authStore, useAuth } from "../auth-store";
 import { messagesApi } from "../messages-api";
+import { ordersApi, type Order } from "../orders-api";
+import type { DeliveryInfo } from "../orders-api";
+import { cartStore } from "../cart-store";
+import { OrderPaymentFlow } from "./OrderPaymentFlow";
 import { apiRequest } from "../../shared/api";
 import {
   buildCategoryParentNames,
@@ -31,7 +35,8 @@ type StorefrontView =
   | "account"
   | "account-edit"
   | "messages"
-  | "login";
+  | "login"
+  | "order-payment";
 
 export function StorefrontPage() {
   const auth = useAuth();
@@ -46,6 +51,8 @@ export function StorefrontPage() {
   );
   const [loading, setLoading] = useState(true);
   const [unreadMessages, setUnreadMessages] = useState(0);
+  const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   useEffect(() => {
     if (!auth) {
@@ -186,6 +193,52 @@ export function StorefrontPage() {
     window.scrollTo({ top: 0 });
   };
 
+  const handleCheckout = async (
+    method: "site" | "whatsapp",
+    delivery: DeliveryInfo,
+  ) => {
+    if (!auth) {
+      handleGoToLogin();
+      return;
+    }
+    const cartItems = cartStore.getItems();
+    if (cartItems.length === 0) {
+      return;
+    }
+
+    try {
+      const order = await ordersApi.create({
+        items: cartItems.map((i) => ({
+          productId: Number(i.productId),
+          quantity: i.quantity,
+        })),
+        delivery,
+        paymentMethod: method,
+      });
+      cartStore.clear();
+      if (method === "whatsapp") {
+        const lines = order.items
+          .map((i) => `• ${i.quantity}× ${i.name} — ${i.unitPrice * i.quantity} CDF`)
+          .join("\n");
+        const text = encodeURIComponent(
+          `Bonjour The Box,\n\nJe souhaite confirmer ma commande #${order.reference} :\n\n${lines}\n\nTotal : ${order.total.toLocaleString("fr-FR")} CDF\nLivraison : ${order.adresse}\n\nMerci.`,
+        );
+        window.open(`https://wa.me/243970297987?text=${text}`, "_blank");
+        setView("account");
+        window.scrollTo({ top: 0 });
+        return;
+      }
+
+      setPendingOrder(order);
+      setView("order-payment");
+      window.scrollTo({ top: 0 });
+    } catch (err) {
+      setCheckoutError(
+        err instanceof Error ? err.message : "Erreur lors de la commande",
+      );
+    }
+  };
+
   const handleGoToAccountEdit = () => {
     setSelectedProduct(null);
     setView("account-edit");
@@ -244,6 +297,8 @@ export function StorefrontPage() {
           <CartPage
             onBackToCatalog={handleGoToCatalog}
             onGoToLogin={handleGoToLogin}
+            onCheckout={handleCheckout}
+            checkoutError={checkoutError}
           />
           <SiteFooter
             onSelectCategory={handleSelectCategory}
@@ -264,6 +319,22 @@ export function StorefrontPage() {
             onGoToCatalog={handleGoToCatalog}
             onGoToMessages={handleGoToMessages}
             onEditProfile={handleGoToAccountEdit}
+          />
+          <SiteFooter
+            onSelectCategory={handleSelectCategory}
+            onSearch={handleSearch}
+          />
+        </>
+      ) : view === "order-payment" && pendingOrder ? (
+        <>
+          <OrderPaymentFlow
+            order={pendingOrder}
+            onDone={() => {
+              setPendingOrder(null);
+              setView("account");
+              window.scrollTo({ top: 0 });
+            }}
+            onBackToCatalog={handleGoToCatalog}
           />
           <SiteFooter
             onSelectCategory={handleSelectCategory}

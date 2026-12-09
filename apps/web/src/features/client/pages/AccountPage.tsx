@@ -1,5 +1,8 @@
+import { useEffect, useState } from "react";
 import { useProfile } from "../profile-store";
 import { authStore, useAuth } from "../auth-store";
+import { ordersApi } from "../orders-api";
+import { resolveMediaUrl } from "../catalog-shared";
 
 type OrderProduct = {
   name: string;
@@ -144,7 +147,62 @@ export function AccountPage({
   const auth = useAuth();
   const profile = useProfile();
   const user = auth?.user;
-  const orders: Order[] = [];
+  const [orders, setOrders] = useState<Order[]>([]);
+  const [ordersLoading, setOrdersLoading] = useState(true);
+
+  useEffect(() => {
+    if (!auth) {
+      setOrders([]);
+      setOrdersLoading(false);
+      return;
+    }
+    let cancelled = false;
+    ordersApi
+      .list()
+      .then((list) => {
+        if (cancelled) return;
+        setOrders(
+          list.map((o) => ({
+            id: o.id,
+            createdAt: o.createdAt,
+            total: o.total,
+            paymentStatus:
+              o.paymentStatus === "payee"
+                ? "payee"
+                : o.paymentStatus === "refusee"
+                  ? "refusee"
+                  : o.paymentStatus === "en_verification"
+                    ? "en_verification"
+                    : "non_paye",
+            paymentMethodLabel:
+              o.paymentMethod === "whatsapp"
+                ? "WhatsApp"
+                : o.paymentMethod === "mpesa"
+                  ? "M-Pesa"
+                  : o.paymentMethod === "airtel_money"
+                    ? "Airtel Money"
+                    : o.paymentMethod === "orange_money"
+                      ? "Orange Money"
+                      : undefined,
+            statut: (o.statut as Order["statut"]) ?? "en_attente",
+            items: o.items.map((i) => ({
+              name: i.name,
+              image: resolveMediaUrl(i.image),
+              quantite: i.quantity,
+            })),
+          })),
+        );
+      })
+      .catch(() => {
+        if (!cancelled) setOrders([]);
+      })
+      .finally(() => {
+        if (!cancelled) setOrdersLoading(false);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [auth]);
 
   return (
     <div className="acct-wrap">
@@ -228,7 +286,9 @@ export function AccountPage({
             Historique des commandes
           </h2>
 
-          {orders.length === 0 ? (
+          {ordersLoading ? (
+            <p style={{ color: "#64748b", padding: "2rem 0" }}>Chargement des commandes...</p>
+          ) : orders.length === 0 ? (
             <div className="empty-state">
               <div className="empty-icon">
                 <svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round">
