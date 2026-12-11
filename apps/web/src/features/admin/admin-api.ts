@@ -54,6 +54,10 @@ export type AdminOrder = {
   paymentPhone?: string | null;
   paymentReference?: string | null;
   paymentProof?: string | null;
+  mobileMoneyProvider?: string | null;
+  mobileMoneyNumber?: string | null;
+  pawapayDepositId?: string | null;
+  trackingToken?: string | null;
   adresse?: string | null;
   total: number;
   items: {
@@ -230,6 +234,20 @@ export const adminApi = {
   orders: {
     list: () => adminRequest<AdminOrder[]>("/admin/orders"),
     get: (id: number) => adminRequest<AdminOrder>(`/admin/orders/${id}`),
+    validatePayment: (id: number) =>
+      adminRequest(`/admin/orders/${id}/validate-payment`, { method: "POST" }),
+    refusePayment: (id: number) =>
+      adminRequest(`/admin/orders/${id}/refuse-payment`, { method: "POST" }),
+    syncPawaPay: (id: number) =>
+      adminRequest<{ synced: boolean; remoteStatus: string; paymentStatus: string }>(
+        `/admin/orders/${id}/sync-pawapay`,
+        { method: "POST" },
+      ),
+    updateStatus: (id: number, statut: string) =>
+      adminRequest(`/admin/orders/${id}/status`, {
+        method: "POST",
+        body: JSON.stringify({ statut }),
+      }),
   },
 
   clients: {

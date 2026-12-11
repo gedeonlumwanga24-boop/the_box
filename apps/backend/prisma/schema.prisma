@@ -95,6 +95,7 @@ model Order {
   pawapayDepositId    String?   @map("pawapay_deposit_id")
   mobileMoneyProvider String?   @map("mobile_money_provider")
   mobileMoneyNumber   String?   @map("mobile_money_number")
+  trackingToken       String?   @unique @map("tracking_token")
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
 

@@ -16,6 +16,7 @@ import { ordersApi, type Order } from "../orders-api";
 import type { DeliveryInfo } from "../orders-api";
 import { cartStore } from "../cart-store";
 import { OrderPaymentFlow } from "./OrderPaymentFlow";
+import { OrderTrackingPage } from "./OrderTrackingPage";
 import { apiRequest } from "../../shared/api";
 import {
   buildCategoryParentNames,
@@ -36,7 +37,11 @@ type StorefrontView =
   | "account-edit"
   | "messages"
   | "login"
-  | "order-payment";
+  | "order-payment"
+  | "order-tracking";
+
+const trackingTokenFromPath = () =>
+  window.location.pathname.match(/^\/suivi\/([a-f0-9-]+)\/?$/i)?.[1] ?? null;
 
 export function StorefrontPage() {
   const auth = useAuth();
@@ -45,7 +50,10 @@ export function StorefrontPage() {
   const [products, setProducts] = useState<ProductItem[]>(fallbackProducts);
   const [selectedCategory, setSelectedCategory] = useState<string | undefined>();
   const [query, setQuery] = useState("");
-  const [view, setView] = useState<StorefrontView>("home");
+  const [trackingToken, setTrackingToken] = useState(trackingTokenFromPath);
+  const [view, setView] = useState<StorefrontView>(() =>
+    trackingTokenFromPath() ? "order-tracking" : "home",
+  );
   const [selectedProduct, setSelectedProduct] = useState<ProductItem | null>(
     null,
   );
@@ -53,6 +61,16 @@ export function StorefrontPage() {
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const syncTrackingRoute = () => {
+      const token = trackingTokenFromPath();
+      setTrackingToken(token);
+      setView(token ? "order-tracking" : "home");
+    };
+    window.addEventListener("popstate", syncTrackingRoute);
+    return () => window.removeEventListener("popstate", syncTrackingRoute);
+  }, []);
 
   useEffect(() => {
     if (!auth) {
@@ -143,7 +161,14 @@ export function StorefrontPage() {
     [categoryTree],
   );
 
+  const clearTrackingRoute = () => {
+    if (!trackingToken) return;
+    window.history.pushState(null, "", "/");
+    setTrackingToken(null);
+  };
+
   const handleSelectCategory = (slug?: string) => {
+    clearTrackingRoute();
     setSelectedCategory(slug || undefined);
     setSelectedProduct(null);
     setView("catalog");
@@ -151,6 +176,7 @@ export function StorefrontPage() {
   };
 
   const handleSearch = (value: string) => {
+    clearTrackingRoute();
     setQuery(value);
     setSelectedProduct(null);
     setView("catalog");
@@ -158,36 +184,42 @@ export function StorefrontPage() {
   };
 
   const handleGoHome = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView("home");
     window.scrollTo({ top: 0 });
   };
 
   const handleGoToCatalog = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView("catalog");
     window.scrollTo({ top: 0 });
   };
 
   const handleGoToCart = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView("cart");
     window.scrollTo({ top: 0 });
   };
 
   const handleGoToAbout = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView("about");
     window.scrollTo({ top: 0 });
   };
 
   const handleGoToAccount = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView(auth ? "account" : "login");
     window.scrollTo({ top: 0 });
   };
 
   const handleGoToLogin = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView("login");
     window.scrollTo({ top: 0 });
@@ -217,15 +249,16 @@ export function StorefrontPage() {
       });
       cartStore.clear();
       if (method === "whatsapp") {
-        const lines = order.items
-          .map((i) => `• ${i.quantity}× ${i.name} — ${i.unitPrice * i.quantity} CDF`)
-          .join("\n");
-        const siteUrl = window.location.origin;
-        const text = encodeURIComponent(
-          `Bonjour The Box,\n\nJe souhaite confirmer ma commande #${order.reference} passée sur ${siteUrl} :\n\n${lines}\n\nTotal : ${order.total.toLocaleString("fr-FR")} CDF\nLivraison : ${order.adresse}\n\nMerci de me confirmer la disponibilité et les modalités de paiement.\n\n— ${delivery.name ?? ""} (${delivery.telephone})`,
+        if (!order.trackingToken) {
+          throw new Error("Le lien de suivi de cette commande est indisponible.");
+        }
+        window.history.pushState(
+          null,
+          "",
+          `/suivi/${encodeURIComponent(order.trackingToken)}`,
         );
-        window.open(`https://wa.me/243970297987?text=${text}`, "_blank");
-        setView("account");
+        setTrackingToken(order.trackingToken);
+        setView("order-tracking");
         window.scrollTo({ top: 0 });
         return;
       }
@@ -241,18 +274,21 @@ export function StorefrontPage() {
   };
 
   const handleGoToAccountEdit = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView("account-edit");
     window.scrollTo({ top: 0 });
   };
 
   const handleGoToMessages = () => {
+    clearTrackingRoute();
     setSelectedProduct(null);
     setView(auth ? "messages" : "login");
     window.scrollTo({ top: 0 });
   };
 
   const handleOpenProduct = (product: ProductItem) => {
+    clearTrackingRoute();
     setSelectedProduct(product);
     setView("product");
     window.scrollTo({ top: 0 });
@@ -274,7 +310,12 @@ export function StorefrontPage() {
         onGoToCart={handleGoToCart}
       />
 
-      {view === "product" && selectedProduct ? (
+      {view === "order-tracking" && trackingToken ? (
+        <OrderTrackingPage
+          token={trackingToken}
+          onBackToCatalog={handleGoToCatalog}
+        />
+      ) : view === "product" && selectedProduct ? (
         <>
           <ProductPage
             product={selectedProduct}

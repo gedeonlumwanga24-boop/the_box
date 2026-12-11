@@ -10,5 +10,6 @@ import { WebhooksController } from "./webhooks.controller";
   imports: [PrismaModule, AuthModule],
   controllers: [OrdersController, WebhooksController],
   providers: [OrdersService, PawaPayService],
+  exports: [PawaPayService],
 })
 export class OrdersModule {}

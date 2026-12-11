@@ -23,6 +23,17 @@ export type Order = {
   paymentReference: string | null;
   createdAt: string;
   items: OrderItem[];
+  trackingToken?: string | null;
+};
+
+export type TrackedOrder = {
+  reference: string;
+  total: number;
+  statut: string;
+  createdAt: string;
+  customerName: string;
+  deliveryAddress: string;
+  items: Pick<OrderItem, "productId" | "name" | "quantity" | "unitPrice">[];
 };
 
 export type DeliveryInfo = {
@@ -58,6 +69,9 @@ export const ordersApi = {
 
   get: (id: number) =>
     apiRequest<Order>(`/orders/${id}`, { headers: headers() }),
+
+  track: (token: string) =>
+    apiRequest<TrackedOrder>(`/orders/tracking/${encodeURIComponent(token)}`),
 
   initiatePayment: (orderId: number, provider: string, phone: string) =>
     apiRequest<{ depositId: string; orderId: number; message: string }>(

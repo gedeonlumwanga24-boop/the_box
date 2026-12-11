@@ -14,11 +14,11 @@ import { OrdersService } from "./orders.service";
 type AuthUser = { id: number; name: string; email: string };
 
 @Controller("orders")
-@UseGuards(AuthGuard)
 export class OrdersController {
   constructor(private readonly service: OrdersService) {}
 
   @Post()
+  @UseGuards(AuthGuard)
   create(
     @Req() req: { user: AuthUser },
     @Body()
@@ -35,16 +35,24 @@ export class OrdersController {
   }
 
   @Get()
+  @UseGuards(AuthGuard)
   list(@Req() req: { user: AuthUser }) {
     return this.service.listForUser(req.user.id);
   }
 
+  @Get("tracking/:token")
+  track(@Param("token") token: string) {
+    return this.service.findByTrackingToken(token);
+  }
+
   @Get(":id")
+  @UseGuards(AuthGuard)
   get(@Req() req: { user: AuthUser }, @Param("id", ParseIntPipe) id: number) {
     return this.service.findForUser(req.user.id, id);
   }
 
   @Post(":id/pay")
+  @UseGuards(AuthGuard)
   pay(
     @Req() req: { user: AuthUser },
     @Param("id", ParseIntPipe) id: number,
@@ -54,6 +62,7 @@ export class OrdersController {
   }
 
   @Get(":id/pay/status")
+  @UseGuards(AuthGuard)
   payStatus(@Req() req: { user: AuthUser }, @Param("id", ParseIntPipe) id: number) {
     return this.service.paymentStatus(req.user.id, id);
   }

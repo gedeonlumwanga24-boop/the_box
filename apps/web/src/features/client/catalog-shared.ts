@@ -204,6 +204,7 @@ export const buildCategoryTree = (categories: CategoryNode[]): CategoryNode[] =>
 
   const collect = (items: CategoryNode[]) => {
     items.forEach((item) => {
+      if (item.slug === "autre") return;
       if (!nodes.has(String(item.id))) {
         nodes.set(String(item.id), {
           ...item,

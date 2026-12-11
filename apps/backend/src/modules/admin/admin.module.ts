@@ -2,6 +2,7 @@ import { Module } from "@nestjs/common";
 import { APP_INTERCEPTOR } from "@nestjs/core";
 import { PrismaModule } from "../../prisma/prisma.module";
 import { AuthModule } from "../auth/auth.module";
+import { OrdersModule } from "../orders/orders.module";
 import { AuditInterceptor } from "../audit/audit.interceptor";
 import { AuditModule } from "../audit/audit.module";
 import { AdminProductsController } from "./admin-products.controller";
@@ -25,7 +26,7 @@ import { AdminErrorsController } from "./admin-errors.controller";
 import { AdminErrorsService } from "./admin-errors.service";
 
 @Module({
-  imports: [PrismaModule, AuthModule, AuditModule],
+  imports: [PrismaModule, AuthModule, AuditModule, OrdersModule],
   controllers: [
     AdminProductsController,
     AdminDashboardController,

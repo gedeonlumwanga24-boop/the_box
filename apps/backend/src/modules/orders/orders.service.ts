@@ -3,6 +3,7 @@ import {
   Injectable,
   NotFoundException,
 } from "@nestjs/common";
+import { randomUUID } from "node:crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { PawaPayService } from "./pawapay.service";
 
@@ -95,6 +96,7 @@ export class OrdersService {
           adresse: `${adresse}, ${ville} - Tél: ${telephone}`,
           paymentMethod,
           paymentStatus: "non_paye",
+          trackingToken: paymentMethod === "whatsapp" ? randomUUID() : null,
           items: {
             create: lines.map((l) => ({
               productId: l.productId,
@@ -141,7 +143,33 @@ export class OrdersService {
       return created;
     });
 
-    return this.serialize(order);
+    return this.serialize(order, paymentMethod === "whatsapp");
+  }
+
+  async findByTrackingToken(token: string) {
+    const order = await this.prisma.order.findUnique({
+      where: { trackingToken: token },
+      include: {
+        user: { select: { name: true } },
+        items: { include: { product: { select: { name: true } } } },
+      },
+    });
+    if (!order) throw new NotFoundException("Suivi de commande introuvable");
+
+    return {
+      reference: `TB-${String(order.id).padStart(5, "0")}`,
+      total: order.total,
+      statut: order.statut,
+      createdAt: order.createdAt,
+      customerName: order.user?.name ?? "",
+      deliveryAddress: order.adresse?.split(" - Tél:")[0] ?? "",
+      items: order.items.map((item) => ({
+        productId: item.productId,
+        name: item.product?.name ?? `Produit #${item.productId}`,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    };
   }
 
   async listForUser(userId: number) {
@@ -311,6 +339,7 @@ export class OrdersService {
     paymentMethod: string | null;
     paymentStatus: string;
     pawapayDepositId: string | null;
+    trackingToken?: string | null;
     mobileMoneyProvider: string | null;
     mobileMoneyNumber: string | null;
     paymentReference: string | null;
@@ -321,7 +350,7 @@ export class OrdersService {
       unitPrice: number;
       product?: { name: string; image: string | null } | null;
     }[];
-  }) {
+  }, includeTrackingToken = false) {
     return {
       id: order.id,
       reference: `TB-${String(order.id).padStart(5, "0")}`,
@@ -334,6 +363,7 @@ export class OrdersService {
       provider: order.mobileMoneyProvider,
       phone: order.mobileMoneyNumber,
       paymentReference: order.paymentReference,
+      ...(includeTrackingToken ? { trackingToken: order.trackingToken } : {}),
       createdAt: order.createdAt,
       items: (order.items ?? []).map((i) => ({
         productId: i.productId,

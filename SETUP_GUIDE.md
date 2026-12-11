@@ -161,7 +161,7 @@ docker compose logs -f
 ### Le frontend ne s’ouvre pas
 
 - Vérifie que la commande `npm run dev` est en cours
-- Ouvre `http://localhost:5173`
+- Ouvre `http://localhost:4173/#`
 - Vérifie qu’aucun autre service n’utilise déjà ce port
 
 ---

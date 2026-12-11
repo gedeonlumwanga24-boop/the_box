@@ -173,7 +173,11 @@ export function AdminApp({ onExit }: AdminAppProps) {
           adminApi.messages.list(),
         ]);
         setPendingPayments(
-          orders.filter((o) => o.paymentStatus === "en_verification").length,
+          orders.filter(
+            (o) =>
+              o.paymentStatus === "en_verification" ||
+              (o.paymentMethod === "whatsapp" && o.paymentStatus === "non_paye"),
+          ).length,
         );
         setUnreadMessages(
           messages.filter((m) => m.status !== "lu" && m.status !== "répondu")
