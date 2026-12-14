@@ -98,7 +98,6 @@ export function AdminCommandesPage({ pendingOnly, onChanged }: AdminCommandesPag
       const data = await adminApi.orders.list();
       setOrders(data);
       setError(null);
-      onChanged();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Erreur de chargement");
     } finally {
@@ -134,6 +133,7 @@ export function AdminCommandesPage({ pendingOnly, onChanged }: AdminCommandesPag
     try {
       await fn();
       setNotice(successMsg);
+      onChanged();
       await refreshDetail(selected.id);
       await load();
     } catch (err) {
@@ -154,13 +154,26 @@ export function AdminCommandesPage({ pendingOnly, onChanged }: AdminCommandesPag
     }
   };
 
+  const awaitingPayment = (o: AdminOrder) =>
+    o.paymentStatus === "en_verification" ||
+    (o.paymentMethod === "whatsapp" && o.paymentStatus === "non_paye");
+
+  const stats = {
+    total: orders.length,
+    pendingPayments: orders.filter(awaitingPayment).length,
+    paid: orders.filter((o) => o.paymentStatus === "payee").length,
+    paidAmount: orders
+      .filter((o) => o.paymentStatus === "payee")
+      .reduce((sum, o) => sum + o.total, 0),
+    inPrep: orders.filter((o) => o.statut === "payee").length,
+    shipped: orders.filter((o) => o.statut === "expediee" || o.statut === "terminee").length,
+    delivered: orders.filter((o) => o.statut === "livree").length,
+  };
+
   const q = search.trim().toLowerCase();
   const visible = orders.filter((o) => {
     if (pendingOnly) {
-      const awaiting =
-        o.paymentStatus === "en_verification" ||
-        (o.paymentMethod === "whatsapp" && o.paymentStatus === "non_paye");
-      if (!awaiting) return false;
+      if (!awaitingPayment(o)) return false;
     } else {
       switch (filter) {
         case "whatsapp":
@@ -459,6 +472,63 @@ export function AdminCommandesPage({ pendingOnly, onChanged }: AdminCommandesPag
       </div>
 
       {error && <div className="admin-alert admin-alert-error" style={{ margin: "1rem 1.5rem 0" }}>{error}</div>}
+
+      {pendingOnly && (
+        <div style={{ padding: "0 1.5rem 1rem" }}>
+          <p style={{ margin: "0 0 0.75rem", fontSize: "0.8rem", fontWeight: 700, color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.04em" }}>
+            Vue d'ensemble — Boutique
+          </p>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(160px, 1fr))", gap: "0.75rem" }}>
+            {[
+              { icon: "fa-solid fa-bag-shopping", bg: "#eff6ff", color: "#1e3a8a", label: "Commandes", value: stats.total },
+              { icon: "fa-solid fa-hourglass-half", bg: "#fef3c7", color: "#92400e", label: "Paiements en attente", value: stats.pendingPayments },
+              { icon: "fa-solid fa-circle-check", bg: "#dcfce7", color: "#166534", label: "Paiements validés", value: stats.paid },
+              { icon: "fa-solid fa-money-bill-wave", bg: "#e0f2fe", color: "#075985", label: "Encaissé", value: formatCDF(stats.paidAmount) },
+              { icon: "fa-solid fa-box-open", bg: "#f3e8ff", color: "#6b21a8", label: "En préparation", value: stats.inPrep },
+              { icon: "fa-solid fa-truck-fast", bg: "#cffafe", color: "#164e63", label: "Expédiées / en route", value: stats.shipped },
+              { icon: "fa-solid fa-house-circle-check", bg: "#dcfce7", color: "#15803d", label: "Livrées", value: stats.delivered },
+            ].map((k) => (
+              <div
+                key={k.label}
+                style={{
+                  display: "flex",
+                  alignItems: "center",
+                  gap: "0.75rem",
+                  background: "#fff",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: 12,
+                  padding: "0.85rem 1rem",
+                }}
+              >
+                <span
+                  style={{
+                    width: 40,
+                    height: 40,
+                    borderRadius: 10,
+                    background: k.bg,
+                    color: k.color,
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    fontSize: "0.95rem",
+                    flexShrink: 0,
+                  }}
+                >
+                  <i className={k.icon} />
+                </span>
+                <div style={{ minWidth: 0 }}>
+                  <div style={{ fontSize: "0.68rem", color: "#6b7280", textTransform: "uppercase", letterSpacing: "0.03em", fontWeight: 600 }}>
+                    {k.label}
+                  </div>
+                  <div style={{ fontSize: "1.05rem", fontWeight: 800, color: "#111827", whiteSpace: "nowrap" }}>
+                    {k.value}
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       <div style={{ padding: "0 1.5rem 1rem" }}>
         <input

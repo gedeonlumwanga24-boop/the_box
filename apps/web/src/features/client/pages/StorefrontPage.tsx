@@ -17,6 +17,7 @@ import type { DeliveryInfo } from "../orders-api";
 import { cartStore } from "../cart-store";
 import { OrderPaymentFlow } from "./OrderPaymentFlow";
 import { OrderTrackingPage } from "./OrderTrackingPage";
+import { WhatsAppSendPage } from "./WhatsAppSendPage";
 import { apiRequest } from "../../shared/api";
 import {
   buildCategoryParentNames,
@@ -38,6 +39,7 @@ type StorefrontView =
   | "messages"
   | "login"
   | "order-payment"
+  | "whatsapp-send"
   | "order-tracking";
 
 const trackingTokenFromPath = () =>
@@ -60,6 +62,7 @@ export function StorefrontPage() {
   const [loading, setLoading] = useState(true);
   const [unreadMessages, setUnreadMessages] = useState(0);
   const [pendingOrder, setPendingOrder] = useState<Order | null>(null);
+  const [whatsappOrder, setWhatsappOrder] = useState<Order | null>(null);
   const [checkoutError, setCheckoutError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -252,13 +255,8 @@ export function StorefrontPage() {
         if (!order.trackingToken) {
           throw new Error("Le lien de suivi de cette commande est indisponible.");
         }
-        window.history.pushState(
-          null,
-          "",
-          `/suivi/${encodeURIComponent(order.trackingToken)}`,
-        );
-        setTrackingToken(order.trackingToken);
-        setView("order-tracking");
+        setWhatsappOrder(order);
+        setView("whatsapp-send");
         window.scrollTo({ top: 0 });
         return;
       }
@@ -310,7 +308,23 @@ export function StorefrontPage() {
         onGoToCart={handleGoToCart}
       />
 
-      {view === "order-tracking" && trackingToken ? (
+      {view === "whatsapp-send" && whatsappOrder ? (
+        <WhatsAppSendPage
+          order={whatsappOrder}
+          customerName={auth?.name ?? ""}
+          onSent={() => {
+            const token = whatsappOrder.trackingToken;
+            if (token) {
+              window.history.pushState(null, "", `/suivi/${encodeURIComponent(token)}`);
+              setTrackingToken(token);
+            }
+            setWhatsappOrder(null);
+            setView("order-tracking");
+            window.scrollTo({ top: 0 });
+          }}
+          onBackToCatalog={handleGoToCatalog}
+        />
+      ) : view === "order-tracking" && trackingToken ? (
         <OrderTrackingPage
           token={trackingToken}
           onBackToCatalog={handleGoToCatalog}

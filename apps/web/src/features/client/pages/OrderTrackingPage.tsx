@@ -129,9 +129,9 @@ export function OrderTrackingPage({ token, onBackToCatalog }: Props) {
         </div>
         <h1>Merci{order.customerName ? `, ${order.customerName}` : ""}</h1>
         <p className="tracking-intro">
-          Commande n° {order.reference} enregistrée. Envoyez le message WhatsApp
-          à The Box pour la confirmer. Vous recevrez le suivi de votre commande
-          par WhatsApp ou SMS.
+          Commande n° {order.reference} envoyée à The Box sur WhatsApp.
+          Elle sera confirmée sous peu — vous recevrez le suivi de votre
+          livraison ici et par WhatsApp.
         </p>
 
         <button

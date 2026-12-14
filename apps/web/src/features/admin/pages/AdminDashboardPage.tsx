@@ -55,7 +55,7 @@ const CHART_COLORS = {
   indigoSoft: "rgba(30, 58, 138, 0.10)",
   blue: "rgb(59, 130, 246)",
   blueSoft: "rgba(59, 130, 246, 0.10)",
-  sky: "rgb(125, 211, 252)",
+  sky: "rgb(125, 252, 167)",
   slate: "rgb(100, 116, 139)",
 };
 
@@ -75,7 +75,13 @@ const baseScales = {
 
 const basePlugins = {
   legend: {
-    labels: { color: "#6b7280", font: { size: 11 }, boxWidth: 10, boxHeight: 10, usePointStyle: true },
+    labels: {
+      color: "#6b7280",
+      font: { size: 11 },
+      boxWidth: 10,
+      boxHeight: 10,
+      usePointStyle: true,
+    },
   },
   tooltip: {
     backgroundColor: "#1f2937",
@@ -89,7 +95,8 @@ const basePlugins = {
 };
 
 const statutBadge = (statut: string) => {
-  if (statut === "en_attente") return { cls: "badge-pending", label: "En attente" };
+  if (statut === "en_attente")
+    return { cls: "badge-pending", label: "En attente" };
   if (statut === "terminee" || statut === "livree")
     return { cls: "badge-success", label: "Terminée" };
   if (statut === "annulee") return { cls: "badge-error", label: "Annulée" };
@@ -178,7 +185,18 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { ...basePlugins, legend: { position: "top", align: "end", labels: { ...basePlugins.legend.labels, boxWidth: 8, boxHeight: 8 } } },
+            plugins: {
+              ...basePlugins,
+              legend: {
+                position: "top",
+                align: "end",
+                labels: {
+                  ...basePlugins.legend.labels,
+                  boxWidth: 8,
+                  boxHeight: 8,
+                },
+              },
+            },
             scales: baseScales,
           },
         }),
@@ -209,7 +227,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
           options: {
             responsive: true,
             maintainAspectRatio: false,
-            plugins: { ...basePlugins, legend: { position: "bottom", labels: { ...basePlugins.legend.labels, padding: 20 } } },
+            plugins: {
+              ...basePlugins,
+              legend: {
+                position: "bottom",
+                labels: { ...basePlugins.legend.labels, padding: 20 },
+              },
+            },
             cutout: "68%",
           },
         }),
@@ -331,7 +355,13 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
               >
                 Taux de Conversion
               </span>
-              <h4 style={{ fontSize: "1.5rem", margin: "0.25rem 0", color: "#10b981" }}>
+              <h4
+                style={{
+                  fontSize: "1.5rem",
+                  margin: "0.25rem 0",
+                  color: "#10b981",
+                }}
+              >
                 {data.market.tauxConversion.toFixed(1)}%
               </h4>
             </div>
@@ -403,7 +433,10 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
             <tbody>
               {data.recentOrders.length === 0 ? (
                 <tr>
-                  <td colSpan={6} style={{ textAlign: "center", padding: "2rem" }}>
+                  <td
+                    colSpan={6}
+                    style={{ textAlign: "center", padding: "2rem" }}
+                  >
                     Aucune commande pour le moment.
                   </td>
                 </tr>
@@ -416,7 +449,9 @@ export function AdminDashboardPage({ onNavigate }: AdminDashboardPageProps) {
                       <td>{order.client}</td>
                       <td>{formatDateTime(order.date)}</td>
                       <td>
-                        <span className={`badge ${badge.cls}`}>{badge.label}</span>
+                        <span className={`badge ${badge.cls}`}>
+                          {badge.label}
+                        </span>
                       </td>
                       <td>
                         <strong>{formatCDF(order.total)}</strong>
