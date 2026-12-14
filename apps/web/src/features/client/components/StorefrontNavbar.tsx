@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useCartCount } from "../cart-store";
+import { resolveMediaUrl } from "../catalog-shared";
 
 export type NavCategory = {
   id: string | number;
@@ -218,7 +219,7 @@ export function StorefrontNavbar({
             {navCategories.map((category) => {
               const children = category.children ?? [];
               const megaImg =
-                category.image ||
+                resolveMediaUrl(category.image) ||
                 megaFallbackImages[category.slug] ||
                 megaDefaultImage;
 

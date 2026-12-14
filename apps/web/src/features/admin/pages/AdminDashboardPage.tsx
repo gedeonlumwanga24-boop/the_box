@@ -51,11 +51,11 @@ const formatDateTime = (value: string) =>
 
 // Palette moderne type adminkit
 const CHART_COLORS = {
-  indigo: "rgb(30, 58, 138)",
-  indigoSoft: "rgba(30, 58, 138, 0.10)",
+  indigo: "rgba(30, 59, 138, 0.81)",
+  indigoSoft: "rgba(117, 113, 56, 0.86)",
   blue: "rgb(59, 130, 246)",
-  blueSoft: "rgba(59, 130, 246, 0.10)",
-  sky: "rgb(125, 252, 167)",
+  blueSoft: "rgba(36, 139, 235, 0.42)",
+  sky: "rgb(99, 250, 149)",
   slate: "rgb(100, 116, 139)",
 };
 

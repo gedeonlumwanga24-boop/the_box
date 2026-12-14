@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import type { CategoryNode } from "../catalog-shared";
+import { resolveMediaUrl, type CategoryNode } from "../catalog-shared";
 import { useSiteConfig } from "../site-config";
 
 type HomePageProps = {
@@ -215,7 +215,7 @@ export function HomePage({
                 style={{ border: "none", cursor: "pointer", textAlign: "left" }}
               >
                 <img
-                  src={category.image || categoryFallbackImage(category.slug)}
+                  src={resolveMediaUrl(category.image) || categoryFallbackImage(category.slug)}
                   alt={category.name}
                   loading="lazy"
                 />
@@ -311,7 +311,7 @@ export function HomePage({
                 >
                   <div className="iconic-img-wrapper">
                     <img
-                      src={subcat.image || subcategoryFallbackImage}
+                      src={resolveMediaUrl(subcat.image) || subcategoryFallbackImage}
                       alt={subcat.name}
                       className="iconic-product-img"
                       loading="lazy"

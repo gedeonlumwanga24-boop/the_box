@@ -150,7 +150,7 @@ export class AdminManageService {
     // soft delete + révocation de toutes les sessions
     await this.prisma.user.update({
       where: { id },
-      data: { deletedAt: new Date(), rememberToken: null },
+      data: { deletedAt: new Date(), rememberToken: null, tokenExpiresAt: null },
     });
 
     await this.audit.log({

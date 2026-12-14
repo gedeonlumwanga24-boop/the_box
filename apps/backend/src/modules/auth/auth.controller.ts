@@ -9,6 +9,7 @@ import {
   Res,
   UnauthorizedException,
 } from "@nestjs/common";
+import { Throttle } from "@nestjs/throttler";
 import type { Response } from "express";
 import { AuthService } from "./auth.service";
 
@@ -36,6 +37,7 @@ export class AuthController {
   }
 
   @Post("register")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   register(
     @Body() body: { name?: string; email?: string; password?: string },
   ) {
@@ -47,6 +49,7 @@ export class AuthController {
   }
 
   @Post("login")
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
   login(@Body() body: { email?: string; password?: string }) {
     return this.authService.login({
       email: body.email ?? "",

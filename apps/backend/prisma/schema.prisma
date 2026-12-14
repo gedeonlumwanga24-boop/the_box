@@ -15,6 +15,7 @@ model User {
   password        String?
   role            String    @default("client")
   rememberToken   String?   @map("remember_token")
+  tokenExpiresAt  DateTime? @map("token_expires_at")
   googleId        String?   @unique @map("google_id")
   avatar          String?
   deletedAt       DateTime? @map("deleted_at")

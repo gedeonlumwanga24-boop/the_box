@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { cartStore, useCartItems } from "../cart-store";
+import { resolveMediaUrl } from "../catalog-shared";
 import { useAuth } from "../auth-store";
 import type { DeliveryInfo } from "../orders-api";
 
@@ -64,7 +65,7 @@ export function CartPage({ onBackToCatalog, onGoToLogin, onCheckout, checkoutErr
                 className="flex gap-4 border-b border-gray-200 pb-6"
               >
                 <img
-                  src={item.image || fallbackImage}
+                  src={resolveMediaUrl(item.image) || fallbackImage}
                   alt={item.name}
                   className="h-24 w-24 object-cover rounded"
                   onError={(event) => {

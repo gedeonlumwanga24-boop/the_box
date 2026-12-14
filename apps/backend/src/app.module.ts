@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
-import { APP_FILTER } from "@nestjs/core";
+import { APP_FILTER, APP_GUARD } from "@nestjs/core";
 import { ConfigModule } from "@nestjs/config";
+import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { ErrorLogFilter } from "./common/error-log.filter";
 import { AdminModule } from "./modules/admin/admin.module";
 import { AuthModule } from "./modules/auth/auth.module";
@@ -12,6 +13,13 @@ import { PrismaModule } from "./prisma/prisma.module";
 @Module({
   imports: [
     ConfigModule.forRoot({ isGlobal: true }),
+    ThrottlerModule.forRoot([
+      {
+        name: "default",
+        ttl: 60_000,
+        limit: 300,
+      },
+    ]),
     PrismaModule,
     CatalogModule,
     AdminModule,
@@ -19,6 +27,9 @@ import { PrismaModule } from "./prisma/prisma.module";
     MessagesModule,
     OrdersModule,
   ],
-  providers: [{ provide: APP_FILTER, useClass: ErrorLogFilter }],
+  providers: [
+    { provide: APP_GUARD, useClass: ThrottlerGuard },
+    { provide: APP_FILTER, useClass: ErrorLogFilter },
+  ],
 })
 export class AppModule {}

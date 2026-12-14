@@ -198,12 +198,28 @@ export class AuthService {
 
   // ---------- Sessions ----------
 
+  private static readonly SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 jours
+
+  private tokenWhere(hash: string) {
+    return {
+      rememberToken: hash,
+      deletedAt: null,
+      OR: [
+        { tokenExpiresAt: null },
+        { tokenExpiresAt: { gt: new Date() } },
+      ],
+    };
+  }
+
   private async issueToken(userId: number) {
     const token = randomBytes(32).toString("hex");
     const hash = createHash("sha256").update(token).digest("hex");
     await this.prisma.user.update({
       where: { id: userId },
-      data: { rememberToken: hash },
+      data: {
+        rememberToken: hash,
+        tokenExpiresAt: new Date(Date.now() + AuthService.SESSION_TTL_MS),
+      },
     });
     return token;
   }
@@ -211,7 +227,7 @@ export class AuthService {
   async resolveUserByToken(token: string) {
     const hash = createHash("sha256").update(token).digest("hex");
     return this.prisma.user.findFirst({
-      where: { rememberToken: hash, deletedAt: null },
+      where: this.tokenWhere(hash),
       include: { client: true },
     });
   }
@@ -219,7 +235,7 @@ export class AuthService {
   async me(token: string) {
     const hash = createHash("sha256").update(token).digest("hex");
     const user = await this.prisma.user.findFirst({
-      where: { rememberToken: hash },
+      where: this.tokenWhere(hash),
       include: { client: true },
     });
     if (!user) throw new UnauthorizedException("Session invalide");
@@ -237,7 +253,7 @@ export class AuthService {
   ) {
     const hash = createHash("sha256").update(token).digest("hex");
     const user = await this.prisma.user.findFirst({
-      where: { rememberToken: hash },
+      where: this.tokenWhere(hash),
       include: { client: true },
     });
     if (!user) throw new UnauthorizedException("Session invalide");
@@ -270,7 +286,7 @@ export class AuthService {
     const hash = createHash("sha256").update(token).digest("hex");
     await this.prisma.user.updateMany({
       where: { rememberToken: hash },
-      data: { rememberToken: null },
+      data: { rememberToken: null, tokenExpiresAt: null },
     });
     return { success: true };
   }
