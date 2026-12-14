@@ -1,0 +1,32 @@
+# Conteneur de développement : hot-reload Vite + Nest watch
+# Usage : docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build
+services:
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: dev
+    command: sh -c "npx prisma generate && npm run start:dev"
+    environment:
+      # En dev Docker, le frontend est joint en direct (CORS) ou via nginx
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4173}
+    volumes:
+      - ./apps/backend/src:/app/apps/backend/src
+      - ./apps/backend/prisma:/app/apps/backend/prisma
+      - ./apps/backend/package.json:/app/apps/backend/package.json
+      - ./apps/backend/uploads:/app/apps/backend/uploads
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile.dev
+    environment:
+      # Le navigateur appelle le backend directement (port 3001 publié)
+      VITE_API_URL: ${VITE_API_URL:-http://localhost:3001/api/v1}
+    volumes:
+      - ./apps/web/src:/app/apps/web/src
+      - ./apps/web/index.html:/app/apps/web/index.html
+      - ./apps/web/vite.config.ts:/app/apps/web/vite.config.ts
+      - ./apps/web/public:/app/apps/web/public
+    ports: !override
+      - "4173:4173"

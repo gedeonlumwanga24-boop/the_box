@@ -1,176 +1,72 @@
-# Guide de démarrage du projet The Box
+# Guide de démarrage — The Box
 
-Ce fichier explique comment démarrer les services du projet, quelles commandes lancer, et comment accéder aux différents éléments du projet.
+> Version courte. Pour le détail : [README.md](README.md) · [docs/DOCKER.md](docs/DOCKER.md) · [docs/ROUTINE.md](docs/ROUTINE.md)
 
----
+## Prérequis
 
-## 1. Prérequis
+- Docker Desktop démarré
+- Node.js 22+ et npm (pour le mode dev local)
 
-Avant de lancer le projet, vérifie que :
+## 1. Démarrer la stack
 
-- Docker Desktop est installé et démarré
-- Node.js est installé
-- npm est installé
-- le projet a bien été cloné
-
----
-
-## 2. Démarrer la base de données
-
-Depuis le dossier racine du projet :
+### Option A — Tout en Docker (recommandé)
 
 ```bash
 cd "c:\Users\DELL 5450\Desktop\CILICONE-VALLEY\the_box"
+docker compose up -d --build
+```
+
+Attendre ~1-2 min (build + migrations automatiques), puis :
+
+- Site : http://localhost:4173
+- Admin : http://localhost:4173/#/admin
+
+### Option B — Dev local avec hot-reload
+
+```bash
+# Terminal 1
 docker compose up -d postgres
+
+# Terminal 2
+npm run api:dev        # API sur :3001
+
+# Terminal 3
+npm run web:dev        # Frontend sur :4173
 ```
 
-Cette commande démarre le conteneur PostgreSQL défini dans `docker-compose.yml`.
-
-### Vérification
+### Option C — Dev 100 % Docker (hot-reload dans les conteneurs)
 
 ```bash
-docker compose ps
+npm run docker:dev
 ```
 
-Tu dois voir le conteneur `the_box` ou un service PostgreSQL en état `running`.
-
----
-
-## 3. Démarrer l’API NestJS
-
-Ouvre un terminal puis lance :
+## 2. Vérifier
 
 ```bash
-cd "c:\Users\DELL 5450\Desktop\CILICONE-VALLEY\the_box\apps\api"
-npm install
-npm run start:dev
+docker compose ps                          # 3 services "running/healthy"
+curl http://localhost:3001/api/v1/catalog/categories   # → JSON catégories
 ```
 
-L’API sera accessible sur :
+## 3. Accès
 
-```text
-http://localhost:3000
-```
+| Quoi | URL |
+|---|---|
+| Boutique | http://localhost:4173 |
+| Admin | http://localhost:4173/#/admin — `admin@thebox.cd` |
+| API | http://localhost:3001/api/v1 |
+| Prisma Studio | `cd apps/backend && npx prisma studio` → http://localhost:5555 |
 
----
-
-## 4. Démarrer le frontend Vite/React
-
-Dans un autre terminal :
+## 4. Commandes utiles
 
 ```bash
-cd "c:\Users\DELL 5450\Desktop\CILICONE-VALLEY\the_box\apps\web"
-npm install
-npm run dev
+docker compose logs -f backend     # logs API
+docker compose restart backend     # redémarrer un service
+docker compose down                # arrêter (données conservées)
 ```
 
-Le frontend sera accessible sur :
+## 5. Problèmes fréquents
 
-```text
-http://localhost:5173
-```
-
----
-
-## 5. Voir la base de données
-
-Depuis le dossier API :
-
-```bash
-cd "c:\Users\DELL 5450\Desktop\CILICONE-VALLEY\the_box\apps\api"
-npx prisma studio
-```
-
-Puis ouvre dans le navigateur :
-
-```text
-http://localhost:5555
-```
-
-Tu pourras visualiser les tables et les données de la base PostgreSQL.
-
----
-
-## 6. Résumé des ports utilisés
-
-| Service       | URL            | Description              |
-| ------------- | -------------- | ------------------------ |
-| PostgreSQL    | localhost:5433 | Base de données          |
-| API NestJS    | localhost:3000 | Backend                  |
-| Frontend Vite | localhost:5173 | Interface utilisateur    |
-| Prisma Studio | localhost:5555 | Visualisation de la base |
-
----
-
-## 7. Commandes de démarrage rapide
-
-### Démarrer tout le projet
-
-```bash
-cd "c:\Users\DELL 5450\Desktop\CILICONE-VALLEY\the_box"
-docker compose up -d postgres
-cd apps\api
-npm run start:dev
-```
-
-Dans un second terminal :
-
-```bash
-cd "c:\Users\DELL 5450\Desktop\CILICONE-VALLEY\the_box\apps\web"
-npm run dev
-```
-
----
-
-## 8. Commandes utiles
-
-### Arrêter les conteneurs
-
-```bash
-docker compose down
-```
-
-### Redémarrer la base
-
-```bash
-docker compose restart postgres
-```
-
-### Voir les logs Docker
-
-```bash
-docker compose logs -f
-```
-
----
-
-## 9. Problèmes fréquents
-
-### Docker ne répond pas
-
-- Vérifie que Docker Desktop est bien démarré
-- Relance Docker Desktop
-- Réessaie la commande `docker compose up -d postgres`
-
-### L’API ne démarre pas
-
-- Vérifie que les dépendances sont installées : `npm install`
-- Vérifie qu’il n’y a pas d’erreur dans le terminal
-- Vérifie la configuration de la base dans le fichier `.env`
-
-### Le frontend ne s’ouvre pas
-
-- Vérifie que la commande `npm run dev` est en cours
-- Ouvre `http://localhost:4173/#`
-- Vérifie qu’aucun autre service n’utilise déjà ce port
-
----
-
-## 10. Récapitulatif du routing / services
-
-- Base de données PostgreSQL : conteneur Docker, port `5433`
-- API backend NestJS : port `3000`
-- Frontend React/Vite : port `5173`
-- Prisma Studio : port `5555`
-
-Tu peux utiliser ce document comme référence pour démarrer et vérifier rapidement l’application.
+- **Port occupé** : un `npm run dev` local tourne déjà → l'arrêter ou `docker compose down`
+- **Backend injoignable** : `docker compose ps` + `docker compose logs backend` — la DB doit être `healthy` d'abord
+- **Login Google échoue** : backend et frontend doivent tourner **en même temps** ; `FRONTEND_URL` doit correspondre au port utilisé
+- **Images cassées** : voir [docs/ROUTINE.md](docs/ROUTINE.md) § diagnostic

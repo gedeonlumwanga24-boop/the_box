@@ -20,6 +20,7 @@
     "class-transformer": "^0.5.1",
     "class-validator": "^0.13.1",
     "helmet": "^9.0.0",
+    "prisma": "^5.17.0",
     "reflect-metadata": "^0.1.2",
     "rxjs": "^7.6.2"
   },
@@ -30,7 +31,6 @@
     "@types/helmet": "^0.0.48",
     "@types/multer": "^2.3.0",
     "@types/node": "^22.10.2",
-    "prisma": "^5.17.0",
     "ts-node": "^10.9.2",
     "typescript": "^6.0.0"
   }

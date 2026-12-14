@@ -1,5 +1,5 @@
-version: "3.9"
-
+# The Box — stack complète : PostgreSQL + API NestJS + Frontend Nginx
+# Usage : docker compose up -d --build
 services:
   postgres:
     image: postgres:16-alpine
@@ -13,6 +13,61 @@ services:
       - "${POSTGRES_PORT:-5433}:5432"
     volumes:
       - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER} -d ${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+  backend:
+    build:
+      context: .
+      dockerfile: apps/backend/Dockerfile
+      target: runner
+    container_name: thebox-backend
+    restart: unless-stopped
+    env_file:
+      - path: apps/backend/.env
+        required: false
+    environment:
+      # DATABASE_URL pointe vers le service postgres (pas localhost)
+      DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}?schema=public
+      PORT: "3001"
+      NODE_ENV: production
+      FRONTEND_URL: ${FRONTEND_URL:-http://localhost:4173}
+    ports:
+      - "3001:3001"
+    volumes:
+      # Bind mount : conserve les fichiers existants de apps/backend/uploads
+      - ./apps/backend/uploads:/app/apps/backend/uploads
+    depends_on:
+      postgres:
+        condition: service_healthy
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "node -e \"fetch('http://localhost:3001/api/v1/catalog/categories').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))\"",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
+
+  frontend:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+      args:
+        # Same-origin : le navigateur appelle /api/v1 et /uploads via nginx
+        VITE_API_URL: /api/v1
+    container_name: thebox-frontend
+    restart: unless-stopped
+    ports:
+      - "4173:80"
+    depends_on:
+      backend:
+        condition: service_healthy
 
 volumes:
   postgres_data:

@@ -311,7 +311,7 @@ export function StorefrontPage() {
       {view === "whatsapp-send" && whatsappOrder ? (
         <WhatsAppSendPage
           order={whatsappOrder}
-          customerName={auth?.name ?? ""}
+          customerName={auth?.user.name ?? ""}
           onSent={() => {
             const token = whatsappOrder.trackingToken;
             if (token) {

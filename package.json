@@ -8,6 +8,10 @@
     "web:dev": "npm --workspace @thebox/web run dev",
     "web:build": "npm --workspace @thebox/web run build",
     "api:dev": "npm --workspace @thebox/backend run start:dev",
-    "api:build": "npm --workspace @thebox/backend run build"
+    "api:build": "npm --workspace @thebox/backend run build",
+    "docker:up": "docker compose up -d --build",
+    "docker:dev": "docker compose -f docker-compose.yml -f docker-compose.dev.yml up -d --build",
+    "docker:down": "docker compose down",
+    "docker:logs": "docker compose logs -f"
   }
 }

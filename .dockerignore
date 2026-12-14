@@ -1,0 +1,23 @@
+# Dépendances & builds
+**/node_modules
+**/dist
+
+# Git & IDE
+.git
+.gitignore
+.idea
+.vscode
+*.log
+
+# Secrets — jamais dans les images (injectés via env_file au runtime)
+**/.env
+**/.env.*
+!**/.env.example
+
+# Données runtime
+apps/backend/uploads
+
+# Docker
+Dockerfile*
+docker-compose*.yml
+.dockerignore
