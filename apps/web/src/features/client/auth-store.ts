@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { apiOrigin, apiRequest } from "../shared/api";
+import { apiOrigin, apiRequest, setUnauthorizedHandler } from "../shared/api";
 
 export type AuthUser = {
   id: number;
@@ -17,38 +17,59 @@ type AuthState = {
   user: AuthUser;
 };
 
-const STORAGE_KEY = "thebox-auth";
-
-const readStorage = (): AuthState | null => {
-  try {
-    const raw = window.localStorage.getItem(STORAGE_KEY);
-    if (!raw) return null;
-    const parsed = JSON.parse(raw) as AuthState;
-    return parsed?.token && parsed?.user ? parsed : null;
-  } catch {
-    return null;
-  }
+export type SessionInfo = {
+  id: number;
+  createdAt: string;
+  expiresAt: string;
+  lastUsedAt: string | null;
+  userAgent: string | null;
+  current: boolean;
 };
 
-let state: AuthState | null = readStorage();
+// L'access token vit en mémoire uniquement — jamais en localStorage.
+// La session persistante est le cookie HttpOnly géré par le backend.
+let state: AuthState | null = null;
+let initialized = false;
+let refreshPromise: Promise<string | null> | null = null;
 const listeners = new Set<() => void>();
 
-const persist = () => {
-  try {
-    if (state) {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
-    } else {
-      window.localStorage.removeItem(STORAGE_KEY);
-    }
-  } catch {
-    // stockage indisponible
-  }
-  listeners.forEach((listener) => listener());
+const emit = () => listeners.forEach((listener) => listener());
+
+const setState = (next: AuthState | null) => {
+  state = next;
+  emit();
 };
 
 const authHeaders = () => ({
   Authorization: `Bearer ${state?.token ?? ""}`,
 });
+
+async function callRefresh(): Promise<string | null> {
+  try {
+    const res = await apiRequest<{ accessToken: string; user: AuthUser }>(
+      "/auth/refresh",
+      { method: "POST" },
+    );
+    setState({ token: res.accessToken, user: res.user });
+    return res.accessToken;
+  } catch {
+    setState(null);
+    return null;
+  }
+}
+
+/** Single-flight : une seule rotation à la fois, les autres requêtes attendent. */
+function refreshAccessToken(): Promise<string | null> {
+  if (!refreshPromise) {
+    refreshPromise = callRefresh().finally(() => {
+      refreshPromise = null;
+    });
+  }
+  return refreshPromise;
+}
+
+// Intercepteur 401 global : toutes les requêtes apiRequest en bénéficient.
+setUnauthorizedHandler(refreshAccessToken);
 
 export const authStore = {
   subscribe(listener: () => void) {
@@ -60,43 +81,54 @@ export const authStore = {
     return state;
   },
 
+  isInitialized(): boolean {
+    return initialized;
+  },
+
   getToken(): string | null {
     return state?.token ?? null;
   },
 
-  async refresh(): Promise<AuthUser | null> {
+  /** Restaure la session via le cookie refresh au démarrage de l'app. */
+  async initializeAuth(): Promise<AuthUser | null> {
+    if (initialized) return state?.user ?? null;
+    initialized = true;
+    const token = await refreshAccessToken();
+    return token ? (state?.user ?? null) : null;
+  },
+
+  /** Recharge l'utilisateur courant (GET /auth/me). */
+  async fetchCurrentUser(): Promise<AuthUser | null> {
     if (!state?.token) return null;
     try {
       const user = await apiRequest<AuthUser>("/auth/me", {
         headers: authHeaders(),
       });
-      state = { ...state, user };
-      persist();
+      setState({ ...state, user });
       return user;
     } catch {
-      state = null;
-      persist();
       return null;
     }
   },
 
+  /** Force le renouvellement de l'access token via le cookie refresh. */
+  refreshAccessToken,
+
   async login(email: string, password: string) {
-    const res = await apiRequest<{ token: string; user: AuthUser }>(
+    const res = await apiRequest<{ accessToken: string; user: AuthUser }>(
       "/auth/login",
       { method: "POST", body: JSON.stringify({ email, password }) },
     );
-    state = res;
-    persist();
+    setState({ token: res.accessToken, user: res.user });
     return res.user;
   },
 
   async register(name: string, email: string, password: string) {
-    const res = await apiRequest<{ token: string; user: AuthUser }>(
+    const res = await apiRequest<{ accessToken: string; user: AuthUser }>(
       "/auth/register",
       { method: "POST", body: JSON.stringify({ name, email, password }) },
     );
-    state = res;
-    persist();
+    setState({ token: res.accessToken, user: res.user });
     return res.user;
   },
 
@@ -112,8 +144,7 @@ export const authStore = {
       headers: authHeaders(),
       body: JSON.stringify(input),
     });
-    state = { ...state, user };
-    persist();
+    setState({ ...state, user });
     return user;
   },
 
@@ -121,38 +152,50 @@ export const authStore = {
     window.location.href = `${apiOrigin}/api/v1/auth/google`;
   },
 
-  async consumeAuthCallback(): Promise<boolean> {
+  /** Retour de Google OAuth : le cookie session est déjà posé → refresh pour obtenir l'access token. */
+  async handleAuthCallback(): Promise<boolean> {
     const hash = window.location.hash;
-    const match = hash.match(/#auth-callback\?token=([^&]+)/);
-    if (!match) return false;
-    const token = decodeURIComponent(match[1]);
+    const isCallback = hash.startsWith("#auth-callback");
+    const oauthError = hash.match(/#login\?error=([^&]+)/);
+    if (!isCallback && !oauthError) return false;
     window.location.hash = "";
-    try {
-      const user = await apiRequest<AuthUser>("/auth/me", {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      state = { token, user };
-      persist();
-      return true;
-    } catch {
-      return false;
-    }
+    if (oauthError) return false;
+    const user = await this.initializeAuth();
+    return !!user;
   },
 
   async logout() {
     const token = state?.token;
-    state = null;
-    persist();
-    if (token) {
-      try {
-        await apiRequest("/auth/logout", {
-          method: "POST",
-          headers: { Authorization: `Bearer ${token}` },
-        });
-      } catch {
-        // session déjà invalide côté serveur
-      }
+    setState(null);
+    try {
+      await apiRequest("/auth/logout", {
+        method: "POST",
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      });
+    } catch {
+      // session déjà invalide côté serveur
     }
+  },
+
+  async logoutAll() {
+    setState(null);
+    await apiRequest("/auth/logout-all", {
+      method: "POST",
+      headers: authHeaders(),
+    }).catch(() => {});
+  },
+
+  async listSessions(): Promise<SessionInfo[]> {
+    return apiRequest<SessionInfo[]>("/auth/sessions", {
+      headers: authHeaders(),
+    });
+  },
+
+  async revokeSession(sessionId: number) {
+    return apiRequest<{ success: boolean }>(`/auth/sessions/${sessionId}`, {
+      method: "DELETE",
+      headers: authHeaders(),
+    });
   },
 };
 

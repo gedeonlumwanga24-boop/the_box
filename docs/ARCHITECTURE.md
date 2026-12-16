@@ -18,7 +18,7 @@ Navigateur ──► Frontend (Vite dev :4173 / nginx :4173 prod)
 
 | Module | Rôle | Gardes |
 |---|---|---|
-| `auth` | Login email/mdp (scrypt), Google OAuth, sessions par token opaque (SHA-256 en base, expiration 30j), profil | Public (login/register/google) + `AuthGuard` (me/profile/logout) |
+| `auth` | Login email/mdp (scrypt), Google OAuth (state anti-CSRF), JWT Ed25519 15min + refresh opaque 30j (cookie HttpOnly, rotation + detection reutilisation), sessions multi-appareils, profil | Public (login/register/google/refresh) + `AuthGuard` (me/profile/sessions/logout-all) - voir docs/AUTH.md |
 | `catalog` | Catégories (arbre parent/enfant), produits, config du site (hero, textes) | Public |
 | `orders` | Création commande (prix serveur, stock transactionnel), historique client, paiement PawaPay, webhook, suivi par `trackingToken` | `AuthGuard` + route publique `/orders/tracking/:token` |
 | `messages` | Messagerie client ↔ admin (bulles, non-lus, réponses admin) | `AuthGuard` |
@@ -67,7 +67,7 @@ en_attente ──► payee (préparation) ──► expediee ──► terminee 
 
 ### État client (localStorage)
 
-- `auth-store` : token + user (session)
+- `auth-store` : access token en memoire + refresh cookie HttpOnly, intercepteur 401 single-flight (voir docs/AUTH.md)
 - `cart-store` : panier
 - `profile-store` : profil de livraison
 
@@ -77,7 +77,7 @@ en_attente ──► payee (préparation) ──► expediee ──► terminee 
 
 ## Base de données — tables principales
 
-`users` (+`token_expires_at`), `clients`, `categories`, `produits`, `paniers`/`panier_items`, `commandes`/`commande_produit`, `messages`, `notifications`, `error_logs`, `admin_audit_logs`, `cache` (+`cache_locks`, `jobs` — legacy)
+`users` (+`token_expires_at` legacy), `user_sessions` (refresh tokens hashes, familles, revocation), `clients`, `categories`, `produits`, `paniers`/`panier_items`, `commandes`/`commande_produit`, `messages`, `notifications`, `error_logs`, `admin_audit_logs`, `cache` (+`cache_locks`, `jobs` — legacy)
 
 ## Sécurité (rappel)
 

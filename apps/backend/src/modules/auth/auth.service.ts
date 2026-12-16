@@ -3,6 +3,14 @@ import { ConfigService } from "@nestjs/config";
 import { createHash, randomBytes, scryptSync, timingSafeEqual } from "crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { AuditService } from "../audit/audit.service";
+import { JwtService } from "./jwt.service";
+import { SessionsService, type SessionMeta } from "./sessions.service";
+
+export type IssuedAuth = {
+  accessToken: string;
+  refreshToken: string;
+  user: ReturnType<AuthService["publicUser"]>;
+};
 
 @Injectable()
 export class AuthService {
@@ -10,6 +18,8 @@ export class AuthService {
     private readonly prisma: PrismaService,
     private readonly config: ConfigService,
     private readonly audit: AuditService,
+    private readonly jwt: JwtService,
+    private readonly sessions: SessionsService,
   ) {}
 
   private get googleClientId() {
@@ -28,12 +38,12 @@ export class AuthService {
   }
 
   private get frontendUrl() {
-    return this.config.get<string>("FRONTEND_URL") ?? "http://localhost:4177";
+    return this.config.get<string>("FRONTEND_URL") ?? "http://localhost:4173";
   }
 
   // ---------- Google OAuth ----------
 
-  googleAuthUrl() {
+  googleAuthUrl(state: string) {
     const params = new URLSearchParams({
       client_id: this.googleClientId,
       redirect_uri: this.googleRedirectUri,
@@ -41,11 +51,12 @@ export class AuthService {
       scope: "openid email profile",
       access_type: "online",
       prompt: "select_account",
+      state,
     });
     return `https://accounts.google.com/o/oauth2/v2/auth?${params.toString()}`;
   }
 
-  async googleCallback(code: string) {
+  async googleCallback(code: string, meta: SessionMeta): Promise<IssuedAuth> {
     const tokenRes = await fetch("https://oauth2.googleapis.com/token", {
       method: "POST",
       headers: { "Content-Type": "application/x-www-form-urlencoded" },
@@ -84,8 +95,7 @@ export class AuthService {
     }
 
     const user = await this.upsertGoogleUser(googleUser);
-    const token = await this.issueToken(user.id);
-    return `${this.frontendUrl}/#auth-callback?token=${encodeURIComponent(token)}`;
+    return this.issueAuth(user.id, meta);
   }
 
   private async upsertGoogleUser(googleUser: {
@@ -144,13 +154,16 @@ export class AuthService {
     return candidate.length === expected.length && timingSafeEqual(candidate, expected);
   }
 
-  async register(input: { name: string; email: string; password: string }) {
+  async register(input: { name: string; email: string; password: string }, meta: SessionMeta): Promise<IssuedAuth> {
     const email = input.email.trim().toLowerCase();
     if (!input.name?.trim() || !email || !input.password) {
       throw new BadRequestException("Nom, email et mot de passe requis");
     }
-    if (input.password.length < 6) {
-      throw new BadRequestException("Le mot de passe doit faire 6 caractères minimum");
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
+      throw new BadRequestException("Adresse email invalide");
+    }
+    if (input.password.length < 8) {
+      throw new BadRequestException("Le mot de passe doit faire 8 caractères minimum");
     }
 
     const existing = await this.prisma.user.findUnique({ where: { email } });
@@ -168,19 +181,21 @@ export class AuthService {
       },
     });
 
-    const token = await this.issueToken(user.id);
-    return { token, user: this.publicUser(user) };
+    return this.issueAuth(user.id, meta);
   }
 
-  async login(input: { email: string; password: string }) {
+  async login(input: { email: string; password: string }, meta: SessionMeta): Promise<IssuedAuth> {
     const email = input.email.trim().toLowerCase();
     const user = await this.prisma.user.findUnique({ where: { email } });
 
     if (!user?.password || !this.verifyPassword(input.password, user.password)) {
       throw new UnauthorizedException("Email ou mot de passe incorrect");
     }
+    if (user.deletedAt) {
+      throw new UnauthorizedException("Compte désactivé");
+    }
 
-    const token = await this.issueToken(user.id);
+    const issued = await this.issueAuth(user.id, meta);
 
     if (user.role === "admin") {
       void this.audit.log({
@@ -190,60 +205,100 @@ export class AuthService {
         action: "Connexion à l'espace administrateur",
         method: "POST",
         path: "/api/v1/auth/login",
+        ipAddress: meta.ipAddress,
       });
     }
 
-    return { token, user: this.publicUser(user) };
+    return issued;
   }
 
-  // ---------- Sessions ----------
+  // ---------- Sessions & tokens ----------
 
-  private static readonly SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 jours
+  /** Émet access JWT + refresh token + session. */
+  private async issueAuth(userId: number, meta: SessionMeta): Promise<IssuedAuth> {
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
+      include: { client: true },
+    });
+    if (!user || user.deletedAt) {
+      throw new UnauthorizedException("Compte introuvable");
+    }
 
-  private tokenWhere(hash: string) {
+    const { token: refreshToken } = await this.sessions.create(userId, meta);
     return {
-      rememberToken: hash,
-      deletedAt: null,
-      OR: [
-        { tokenExpiresAt: null },
-        { tokenExpiresAt: { gt: new Date() } },
-      ],
+      accessToken: this.jwt.signAccessToken(user.id),
+      refreshToken,
+      user: this.publicUser(user),
     };
   }
 
-  private async issueToken(userId: number) {
-    const token = randomBytes(32).toString("hex");
-    const hash = createHash("sha256").update(token).digest("hex");
-    await this.prisma.user.update({
+  /** Rotation : ancien refresh → nouveau access + refresh. */
+  async refresh(refreshToken: string, meta: SessionMeta) {
+    const rotated = await this.sessions.rotate(refreshToken, meta);
+    const accessToken = this.jwt.signAccessToken(rotated.userId);
+    const user = await this.prisma.user.findUnique({
+      where: { id: rotated.userId },
+      include: { client: true },
+    });
+    if (!user || user.deletedAt) {
+      throw new UnauthorizedException("Compte introuvable");
+    }
+    return {
+      accessToken,
+      refreshToken: rotated.token,
+      user: this.publicUser(user),
+    };
+  }
+
+  async logout(refreshToken: string | undefined, legacyToken?: string) {
+    if (refreshToken) {
+      await this.sessions.revokeByToken(refreshToken, "logout");
+    }
+    // Transition : un ancien remember_token peut encore être révoqué
+    if (legacyToken) {
+      const hash = createHash("sha256").update(legacyToken).digest("hex");
+      await this.prisma.user.updateMany({
+        where: { rememberToken: hash },
+        data: { rememberToken: null, tokenExpiresAt: null },
+      });
+    }
+    return { success: true };
+  }
+
+  async logoutAll(userId: number, refreshToken?: string) {
+    await this.sessions.revokeAllForUser(userId, "logout_all");
+    if (refreshToken) {
+      // déjà couvert par revokeAllForUser, mais on conserve l'appel cookie-clear côté controller
+    }
+    return { success: true };
+  }
+
+  async listSessions(userId: number, refreshToken?: string) {
+    const current = refreshToken
+      ? await this.sessions.findActiveByToken(refreshToken)
+      : null;
+    return this.sessions.listForUser(userId, current?.id);
+  }
+
+  async revokeSession(userId: number, sessionId: number) {
+    const ok = await this.sessions.revokeById(userId, sessionId);
+    if (!ok) throw new UnauthorizedException("Session introuvable");
+    return { success: true };
+  }
+
+  // ---------- Lecture / profil ----------
+
+  async me(userId: number) {
+    const user = await this.prisma.user.findUnique({
       where: { id: userId },
-      data: {
-        rememberToken: hash,
-        tokenExpiresAt: new Date(Date.now() + AuthService.SESSION_TTL_MS),
-      },
-    });
-    return token;
-  }
-
-  async resolveUserByToken(token: string) {
-    const hash = createHash("sha256").update(token).digest("hex");
-    return this.prisma.user.findFirst({
-      where: this.tokenWhere(hash),
       include: { client: true },
     });
-  }
-
-  async me(token: string) {
-    const hash = createHash("sha256").update(token).digest("hex");
-    const user = await this.prisma.user.findFirst({
-      where: this.tokenWhere(hash),
-      include: { client: true },
-    });
-    if (!user) throw new UnauthorizedException("Session invalide");
+    if (!user || user.deletedAt) throw new UnauthorizedException("Session invalide");
     return this.publicUser(user);
   }
 
   async updateProfile(
-    token: string,
+    userId: number,
     input: {
       name?: string;
       telephone?: string;
@@ -251,12 +306,11 @@ export class AuthService {
       ville?: string;
     },
   ) {
-    const hash = createHash("sha256").update(token).digest("hex");
-    const user = await this.prisma.user.findFirst({
-      where: this.tokenWhere(hash),
+    const user = await this.prisma.user.findUnique({
+      where: { id: userId },
       include: { client: true },
     });
-    if (!user) throw new UnauthorizedException("Session invalide");
+    if (!user || user.deletedAt) throw new UnauthorizedException("Session invalide");
 
     const name = input.name?.trim();
     await this.prisma.user.update({
@@ -279,16 +333,45 @@ export class AuthService {
       },
     });
 
-    return this.me(token);
+    return this.me(userId);
   }
 
-  async logout(token: string) {
+  // ---------- Transition legacy (tokens remember_token ≤ 30j) ----------
+
+  /**
+   * Authentifie un Bearer token : JWT EdDSA (3 segments) ou, pendant la
+   * transition, ancien remember_token opaque.
+   */
+  async authenticate(token: string) {
+    if (token.split(".").length === 3) {
+      const claims = this.jwt.verifyAccessToken(token);
+      const user = await this.prisma.user.findFirst({
+        where: { id: Number(claims.sub), deletedAt: null },
+        include: { client: true },
+      });
+      if (!user) throw new UnauthorizedException("Session invalide");
+      return user;
+    }
+    return this.resolveUserByToken(token);
+  }
+
+  /**
+   * @deprecated Accepté uniquement pour la transition : les anciens Bearer tokens
+   * restent valides jusqu'à leur token_expires_at, puis meurent naturellement.
+   */
+  async resolveUserByToken(token: string) {
     const hash = createHash("sha256").update(token).digest("hex");
-    await this.prisma.user.updateMany({
-      where: { rememberToken: hash },
-      data: { rememberToken: null, tokenExpiresAt: null },
+    return this.prisma.user.findFirst({
+      where: {
+        rememberToken: hash,
+        deletedAt: null,
+        OR: [
+          { tokenExpiresAt: null },
+          { tokenExpiresAt: { gt: new Date() } },
+        ],
+      },
+      include: { client: true },
     });
-    return { success: true };
   }
 
   private publicUser(user: {

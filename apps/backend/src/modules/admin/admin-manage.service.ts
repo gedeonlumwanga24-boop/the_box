@@ -148,10 +148,16 @@ export class AdminManageService {
     }
 
     // soft delete + révocation de toutes les sessions
-    await this.prisma.user.update({
-      where: { id },
-      data: { deletedAt: new Date(), rememberToken: null, tokenExpiresAt: null },
-    });
+    await this.prisma.$transaction([
+      this.prisma.user.update({
+        where: { id },
+        data: { deletedAt: new Date(), rememberToken: null, tokenExpiresAt: null },
+      }),
+      this.prisma.userSession.updateMany({
+        where: { userId: id, revokedAt: null },
+        data: { revokedAt: new Date(), revokeReason: "admin_deleted" },
+      }),
+    ]);
 
     await this.audit.log({
       adminId: actor.id,

@@ -21,7 +21,7 @@ export class AdminGuard implements CanActivate {
       throw new UnauthorizedException("Authentification requise");
     }
 
-    const user = await this.auth.resolveUserByToken(token);
+    const user = await this.auth.authenticate(token);
     if (!user || user.deletedAt) {
       throw new UnauthorizedException("Session invalide ou expirée");
     }

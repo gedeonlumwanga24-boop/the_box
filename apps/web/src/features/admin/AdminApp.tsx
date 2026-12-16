@@ -166,6 +166,10 @@ export function AdminApp({ onExit }: AdminAppProps) {
   const refresh = useCallback(() => setRefreshKey((k) => k + 1), []);
 
   useEffect(() => {
+    void authStore.initializeAuth();
+  }, []);
+
+  useEffect(() => {
     const loadBadges = async () => {
       try {
         const [orders, messages] = await Promise.all([

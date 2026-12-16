@@ -94,9 +94,10 @@ export function StorefrontPage() {
   }, [auth]);
 
   useEffect(() => {
-    void authStore.consumeAuthCallback().then((ok) => {
+    void authStore.handleAuthCallback().then((ok) => {
       if (ok) setView("account");
     });
+    void authStore.initializeAuth();
   }, []);
 
   useEffect(() => {
