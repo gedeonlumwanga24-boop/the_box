@@ -4,6 +4,7 @@ import { ConfigModule } from "@nestjs/config";
 import { ThrottlerGuard, ThrottlerModule } from "@nestjs/throttler";
 import { ErrorLogFilter } from "./common/error-log.filter";
 import { AdminModule } from "./modules/admin/admin.module";
+import { AppController } from "./app.controller";
 import { AuthModule } from "./modules/auth/auth.module";
 import { CatalogModule } from "./modules/catalog/catalog.module";
 import { MessagesModule } from "./modules/messages/messages.module";
@@ -27,6 +28,7 @@ import { PrismaModule } from "./prisma/prisma.module";
     MessagesModule,
     OrdersModule,
   ],
+  controllers: [AppController],
   providers: [
     { provide: APP_GUARD, useClass: ThrottlerGuard },
     { provide: APP_FILTER, useClass: ErrorLogFilter },

@@ -25,7 +25,14 @@ COPY apps/backend/prisma ./apps/backend/prisma
 RUN npm ci --omit=dev \
  && cd apps/backend && npx prisma generate
 
-# ─── Étape 4 : image finale ───
+# ─── Cible dev (hot-reload) — AVANT runner pour que runner reste le stage par défaut ───
+FROM deps AS dev
+COPY apps/backend ./apps/backend
+WORKDIR /app/apps/backend
+EXPOSE 3001
+CMD ["sh", "-c", "npx prisma generate && npm run start:dev"]
+
+# ─── Étape 4 : image finale (runner = stage par défaut) ───
 FROM node:22-slim AS runner
 ENV NODE_ENV=production
 # OpenSSL 3 requis par le moteur Prisma (détection auto impossible dans slim)
@@ -47,10 +54,3 @@ WORKDIR /app/apps/backend
 
 # Génère le client Prisma (sécurité), applique les migrations, démarre l'API
 CMD ["sh", "-c", "npx prisma generate && npx prisma migrate deploy && node dist/main.js"]
-
-# ─── Cible dev (hot-reload) ───
-FROM deps AS dev
-COPY apps/backend ./apps/backend
-WORKDIR /app/apps/backend
-EXPOSE 3001
-CMD ["sh", "-c", "npx prisma generate && npm run start:dev"]
