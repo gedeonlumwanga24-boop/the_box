@@ -292,8 +292,10 @@ async function main() {
 
   // ─── Configuration du site (clés lues par le frontend) ───
   const siteConfigs: Record<string, string> = {
-    hero_title: 'THE BOX',
-    hero_tagline: 'Mode, tech et lifestyle — tout ce qui compte, livré chez vous.',
+    hero_tagline: 'Nouvelle Collection',
+    hero_title: "L'Élégance\nà chaque pas.",
+    hero_desc:
+      'Découvrez notre sélection de sneakers premium. Authenticité garantie. Style inégalé.',
     trending_title: 'Tendances',
     trending_tagline: 'Les produits les plus demandés cette semaine.',
   };

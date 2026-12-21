@@ -147,8 +147,8 @@ export function HomePage({
             ))}
           </h1>
           <p className="hero-desc animate-fade-in-delay">
-            Découvrez notre sélection de sneakers premium. Authenticité
-            garantie. Style inégalé.
+            {configs.hero_desc ||
+              "Découvrez notre sélection de sneakers premium. Authenticité garantie. Style inégalé."}
           </p>
           <button
             type="button"

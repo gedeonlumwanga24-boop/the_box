@@ -247,6 +247,19 @@ export function AdminConfigPage() {
                   value={configs.hero_title ?? ""}
                   onChange={(e) => set("hero_title", e.target.value)}
                 />
+                <small style={{ color: "#64748b", fontSize: "0.8rem" }}>
+                  Astuce : appuyez sur Entrée pour créer un saut de ligne dans le titre.
+                </small>
+              </div>
+              <div className="admin-form-group">
+                <label className="admin-label">Description (sous le titre)</label>
+                <textarea
+                  className="admin-textarea"
+                  rows={3}
+                  placeholder="Ex: Découvrez notre sélection de sneakers premium..."
+                  value={configs.hero_desc ?? ""}
+                  onChange={(e) => set("hero_desc", e.target.value)}
+                />
               </div>
             </div>
             <div>
@@ -310,7 +323,7 @@ export function AdminConfigPage() {
             saving={saving === "Hero"}
             onClick={() =>
               void save(
-                ["hero_tagline", "hero_title", "hero_image", "hero_video"],
+                ["hero_tagline", "hero_title", "hero_desc", "hero_image", "hero_video"],
                 "Hero",
               )
             }
