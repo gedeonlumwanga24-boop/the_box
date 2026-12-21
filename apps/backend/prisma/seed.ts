@@ -1,6 +1,13 @@
 import { PrismaClient } from '@prisma/client';
+import { randomBytes, scryptSync } from 'crypto';
 
 const prisma = new PrismaClient();
+
+const hashPassword = (password: string) => {
+  const salt = randomBytes(16).toString('hex');
+  const hash = scryptSync(password, salt, 64).toString('hex');
+  return `${salt}:${hash}`;
+};
 
 const unsplash = (id: string) =>
   `https://images.unsplash.com/${id}?auto=format&fit=crop&w=900&q=80`;
@@ -265,7 +272,40 @@ async function main() {
     });
   }
 
-  console.log('Seed terminé : catégories et produits The Box insérés.');
+  // ─── Compte administrateur ───
+  const adminEmail = 'admin@thebox.cd';
+  const existingAdmin = await prisma.user.findUnique({ where: { email: adminEmail } });
+  if (!existingAdmin) {
+    await prisma.user.create({
+      data: {
+        name: 'Administrateur The Box',
+        email: adminEmail,
+        password: hashPassword('Admin@2026'),
+        role: 'admin',
+        client: { create: {} },
+      },
+    });
+    console.log(`Admin créé : ${adminEmail}`);
+  } else {
+    console.log(`Admin existe déjà : ${adminEmail}`);
+  }
+
+  // ─── Configuration du site (clés lues par le frontend) ───
+  const siteConfigs: Record<string, string> = {
+    hero_title: 'THE BOX',
+    hero_tagline: 'Mode, tech et lifestyle — tout ce qui compte, livré chez vous.',
+    trending_title: 'Tendances',
+    trending_tagline: 'Les produits les plus demandés cette semaine.',
+  };
+  for (const [key, value] of Object.entries(siteConfigs)) {
+    await prisma.siteConfig.upsert({
+      where: { key },
+      update: {},
+      create: { key, value },
+    });
+  }
+
+  console.log('Seed terminé : catégories, produits, admin et configuration insérés.');
 }
 
 main()
