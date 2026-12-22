@@ -1,9 +1,13 @@
 import { Injectable } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { MediaService } from "../media/media.service";
 
 @Injectable()
 export class AdminProductsService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaService,
+  ) {}
 
   async findAll() {
     return this.prisma.product.findMany({
@@ -113,7 +117,12 @@ export class AdminProductsService {
       }
     }
 
-    return this.prisma.product.update({
+    const nextImage =
+      input.imageUrl !== undefined
+        ? input.imageUrl.trim() || null
+        : current.image;
+
+    const updated = await this.prisma.product.update({
       where: { id },
       data: {
         name: input.name?.trim() || current.name,
@@ -123,10 +132,7 @@ export class AdminProductsService {
             : current.description,
         price: input.price !== undefined ? Number(input.price) : current.price,
         stock: input.stock !== undefined ? Number(input.stock) : current.stock,
-        image:
-          input.imageUrl !== undefined
-            ? input.imageUrl.trim() || null
-            : current.image,
+        image: nextImage,
         categoryId: category.id,
         slug:
           input.name && input.name.trim()
@@ -135,13 +141,22 @@ export class AdminProductsService {
       },
       include: { category: true },
     });
+
+    // Ancienne image devenue orpheline → suppression Cloudinary (fire-and-forget)
+    if (current.image && current.image !== nextImage) {
+      void this.media.deleteIfOrphaned(current.image);
+    }
+    return updated;
   }
 
   async remove(id: number) {
-    return this.prisma.product.delete({
+    const product = await this.prisma.product.findUnique({ where: { id } });
+    const deleted = await this.prisma.product.delete({
       where: { id },
       include: { category: true },
     });
+    if (product?.image) void this.media.deleteIfOrphaned(product.image);
+    return deleted;
   }
 
   private slugify(value: string) {

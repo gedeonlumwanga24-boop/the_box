@@ -24,9 +24,10 @@ import { AdminManageController } from "./admin-manage.controller";
 import { AdminManageService } from "./admin-manage.service";
 import { AdminErrorsController } from "./admin-errors.controller";
 import { AdminErrorsService } from "./admin-errors.service";
+import { MediaModule } from "../media/media.module";
 
 @Module({
-  imports: [PrismaModule, AuthModule, AuditModule, OrdersModule],
+  imports: [PrismaModule, AuthModule, AuditModule, OrdersModule, MediaModule],
   controllers: [
     AdminProductsController,
     AdminDashboardController,

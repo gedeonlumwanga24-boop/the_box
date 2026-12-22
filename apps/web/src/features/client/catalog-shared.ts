@@ -9,6 +9,26 @@ export const resolveMediaUrl = (src?: string | null): string => {
   return src;
 };
 
+/**
+ * Optimise une URL Cloudinary à la volée (format auto + qualité auto).
+ * Sans effet sur les URL externes (Unsplash...) ou locales /uploads.
+ */
+export const cloudinaryImageUrl = (
+  src: string | null | undefined,
+  opts: { width?: number; height?: number; crop?: "c_fit" | "c_fill" | "c_limit" } = {},
+): string => {
+  const resolved = resolveMediaUrl(src);
+  if (!resolved.includes("res.cloudinary.com") || !resolved.includes("/upload/")) {
+    return resolved;
+  }
+  const parts: string[] = [];
+  if (opts.crop) parts.push(opts.crop);
+  if (opts.width) parts.push(`w_${opts.width}`);
+  if (opts.height) parts.push(`h_${opts.height}`);
+  parts.push("f_auto", "q_auto");
+  return resolved.replace("/upload/", `/upload/${parts.join(",")}/`);
+};
+
 export const defaultProductImage =
   "https://images.unsplash.com/photo-1542291026-7eec264c27ff?auto=format&fit=crop&w=900&q=80";
 
@@ -175,7 +195,7 @@ export const productImage = (product: ProductItem) => {
     }
     return defaultProductImage;
   })();
-  return resolveMediaUrl(raw) || defaultProductImage;
+  return cloudinaryImageUrl(raw, { width: 900 }) || defaultProductImage;
 };
 
 export const isRecentProduct = (product: ProductItem) => {

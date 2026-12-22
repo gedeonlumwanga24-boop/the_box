@@ -187,14 +187,26 @@ export type DashboardData = {
 };
 
 export const adminApi = {
-  upload: async (file: File): Promise<string> => {
+  upload: async (file: File, folder?: string): Promise<string> => {
     const form = new FormData();
     form.append("file", file);
-    const res = await adminRequest<{ path: string }>("/admin/upload", {
+    const res = await adminRequest<{
+      url: string;
+      path: string;
+      publicId: string | null;
+      resourceType: string | null;
+    }>(`/admin/upload${folder ? `?folder=${folder}` : ""}`, {
       method: "POST",
       body: form,
     });
-    return res.path;
+    return res.url || res.path;
+  },
+
+  deleteMedia: async (url: string): Promise<{ deleted: boolean }> => {
+    return adminRequest<{ deleted: boolean }>("/admin/media", {
+      method: "DELETE",
+      body: JSON.stringify({ url }),
+    });
   },
 
   dashboard: () => adminRequest<DashboardData>("/admin/dashboard"),

@@ -115,7 +115,7 @@ export function AdminProduitsPage({ onChanged }: AdminProduitsPageProps) {
     setUploading(true);
     setError(null);
     try {
-      const path = await adminApi.upload(file);
+      const path = await adminApi.upload(file, "product");
       setForm((current) => ({ ...current, imageUrl: path }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Échec de l'upload");

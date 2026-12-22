@@ -1,9 +1,13 @@
 import { BadRequestException, Injectable, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { MediaService } from "../media/media.service";
 
 @Injectable()
 export class AdminCategoriesService {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(
+    private readonly prisma: PrismaService,
+    private readonly media: MediaService,
+  ) {}
 
   async findAll() {
     const categories = await this.prisma.category.findMany({
@@ -114,9 +118,16 @@ export class AdminCategoriesService {
       data.parentId = input.parentId;
     }
     if (input.displayOrder !== undefined) data.displayOrder = input.displayOrder;
-    if (input.image !== undefined) data.image = input.image?.trim() || null;
+    const nextImage = input.image !== undefined ? input.image?.trim() || null : undefined;
+    if (nextImage !== undefined) data.image = nextImage;
 
-    return this.prisma.category.update({ where: { id }, data });
+    const updated = await this.prisma.category.update({ where: { id }, data });
+
+    // Ancienne image devenue orpheline → suppression Cloudinary (fire-and-forget)
+    if (current.image && current.image !== nextImage && nextImage !== undefined) {
+      void this.media.deleteIfOrphaned(current.image);
+    }
+    return updated;
   }
 
   async remove(id: number) {
@@ -130,6 +141,8 @@ export class AdminCategoriesService {
         "Impossible de supprimer : la catégorie contient des produits ou des sous-catégories",
       );
     }
-    return this.prisma.category.delete({ where: { id } });
+    const deleted = await this.prisma.category.delete({ where: { id } });
+    if (current.image) void this.media.deleteIfOrphaned(current.image);
+    return deleted;
   }
 }

@@ -104,7 +104,7 @@ export function AdminCategoriesPage({ onChanged }: AdminCategoriesPageProps) {
     setUploading(true);
     setError(null);
     try {
-      const path = await adminApi.upload(file);
+      const path = await adminApi.upload(file, "category");
       setForm((current) => ({ ...current, image: path }));
     } catch (err) {
       setError(err instanceof Error ? err.message : "Échec de l'upload");

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef } from "react";
-import { resolveMediaUrl, type CategoryNode } from "../catalog-shared";
+import { cloudinaryImageUrl, resolveMediaUrl, type CategoryNode } from "../catalog-shared";
 import { useSiteConfig } from "../site-config";
 
 type HomePageProps = {
@@ -67,7 +67,10 @@ export function HomePage({
   const rootRef = useRef<HTMLDivElement | null>(null);
   const iconicSliderRef = useRef<HTMLDivElement | null>(null);
 
-  const heroImage = configs.hero_image || heroImageFallback;
+  const heroImage = cloudinaryImageUrl(configs.hero_image || heroImageFallback, {
+    width: 1920,
+    crop: "c_fill",
+  });
   const heroVideo = configs.hero_video || null;
   const heroTagline = (
     configs.hero_tagline || "Nouvelle Collection"

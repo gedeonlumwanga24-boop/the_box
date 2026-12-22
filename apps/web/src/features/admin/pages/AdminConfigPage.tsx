@@ -3,6 +3,33 @@ import { adminApi, resolveMedia } from "../admin-api";
 
 type Configs = Record<string, string>;
 
+const MediaDeleteButton = ({
+  onClick,
+  disabled,
+}: {
+  onClick: () => void;
+  disabled?: boolean;
+}) => (
+  <button
+    type="button"
+    onClick={onClick}
+    disabled={disabled}
+    style={{
+      background: "none",
+      border: "none",
+      color: "#dc2626",
+      fontSize: "0.8rem",
+      cursor: disabled ? "default" : "pointer",
+      padding: 0,
+      marginBottom: "0.75rem",
+      opacity: disabled ? 0.5 : 1,
+    }}
+  >
+    <i className="fa-solid fa-trash" style={{ marginRight: 5 }} />
+    Supprimer le média
+  </button>
+);
+
 const defaultHeroImage =
   "https://images.unsplash.com/photo-1552346154-21d32810baa3?q=80&w=2000&auto=format&fit=crop";
 
@@ -176,17 +203,42 @@ export function AdminConfigPage() {
   const set = (key: string, value: string) =>
     setConfigs((current) => ({ ...current, [key]: value }));
 
+  const folderForKey = (key: string): string => {
+    if (key.startsWith("hero")) return "hero";
+    if (key.startsWith("trending")) return "trending";
+    if (key.startsWith("about")) return "about";
+    return "general";
+  };
+
   const uploadAndSet = async (key: string, file: File | undefined) => {
     if (!file) return;
     setUploadingKey(key);
     setError(null);
     try {
-      const path = await adminApi.upload(file);
+      const path = await adminApi.upload(file, folderForKey(key));
       set(key, path);
     } catch (err) {
       setError(err instanceof Error ? err.message : "Échec de l'upload");
     } finally {
       setUploadingKey(null);
+    }
+  };
+
+  // Supprime le média Cloudinary : on efface d'abord la référence en base,
+  // puis on demande la suppression (le backend refuse si encore utilisé).
+  const removeMedia = async (key: string) => {
+    const url = configs[key];
+    if (!url) return;
+    setError(null);
+    setNotice(null);
+    set(key, "");
+    try {
+      await adminApi.config.update({ [key]: "" });
+      await adminApi.deleteMedia(url);
+      setNotice("Média supprimé.");
+    } catch (err) {
+      setError(err instanceof Error ? err.message : "Échec de la suppression");
+      set(key, url); // restaure la valeur en cas d'échec
     }
   };
 
@@ -271,6 +323,10 @@ export function AdminConfigPage() {
                   kind="image"
                   src={configs.hero_image || defaultHeroImage}
                 />
+                <MediaDeleteButton
+                  disabled={!configs.hero_image}
+                  onClick={() => void removeMedia("hero_image")}
+                />
                 <FilePicker
                   accept="image/*"
                   uploading={uploadingKey === "hero_image"}
@@ -288,6 +344,10 @@ export function AdminConfigPage() {
                   Vidéo de fond Hero (MP4 recommandé)
                 </label>
                 <MediaPreview kind="video" src={configs.hero_video} />
+                <MediaDeleteButton
+                  disabled={!configs.hero_video}
+                  onClick={() => void removeMedia("hero_video")}
+                />
                 {configs.hero_video && (
                   <button
                     type="button"
@@ -370,6 +430,10 @@ export function AdminConfigPage() {
               <div className="admin-form-group">
                 <label className="admin-label">Vidéo de fond (MP4 recommandé)</label>
                 <MediaPreview kind="video" src={configs.trending_video} />
+                <MediaDeleteButton
+                  disabled={!configs.trending_video}
+                  onClick={() => void removeMedia("trending_video")}
+                />
                 {configs.trending_video && (
                   <button
                     type="button"
@@ -492,6 +556,10 @@ export function AdminConfigPage() {
                   {field.label}
                 </label>
                 <MediaPreview kind="image" src={configs[field.key]} />
+                <MediaDeleteButton
+                  disabled={!configs[field.key]}
+                  onClick={() => void removeMedia(field.key)}
+                />
                 <FilePicker
                   accept="image/*"
                   uploading={uploadingKey === field.key}
