@@ -44,14 +44,29 @@ export type UploadResult = {
 const ALLOWED: Record<string, { signatures: number[][] }> = {
   ".jpg": { signatures: [[0xff, 0xd8, 0xff]] },
   ".jpeg": { signatures: [[0xff, 0xd8, 0xff]] },
+  ".jfif": { signatures: [[0xff, 0xd8, 0xff]] },
+  ".jpe": { signatures: [[0xff, 0xd8, 0xff]] },
   ".png": { signatures: [[0x89, 0x50, 0x4e, 0x47]] },
   ".webp": { signatures: [[0x52, 0x49, 0x46, 0x46]] }, // + "WEBP" à l'offset 8
   ".gif": { signatures: [[0x47, 0x49, 0x46, 0x38]] },
-  ".mp4": { signatures: [[0x00, 0x00, 0x00]] }, // + "ftyp" à l'offset 4
+  ".mp4": { signatures: [] }, // MP4 validé uniquement par "ftyp" à l'offset 4 (la taille en tête varie)
   ".webm": { signatures: [[0x1a, 0x45, 0xdf, 0xa3]] },
 };
 
 const VIDEO_EXTS = new Set([".mp4", ".webm"]);
+
+// Détecte le format réel pour un message d'erreur utile
+const sniffFormat = (buf: Buffer): string => {
+  if (buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff) return "JPEG";
+  if (buf.readUInt32BE(0) === 0x89504e47) return "PNG";
+  if (buf.subarray(0, 4).toString("ascii") === "RIFF" && buf.subarray(8, 12).toString("ascii") === "WEBP") return "WebP";
+  if (buf.subarray(8, 12).toString("ascii") === "WEBP") return "WebP";
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp") return "MP4/MOV";
+  if (buf[0] === 0x1a && buf[1] === 0x45 && buf[2] === 0xdf && buf[3] === 0xa3) return "WebM";
+  if (buf.subarray(4, 8).toString("ascii") === "ftyp" || buf.subarray(0, 4).toString("ascii") === "RIFF") return "autre média";
+  const head = buf.subarray(0, 16).toString("latin1").replace(/[^\x20-\x7e]/g, ".");
+  return `inconnu (${head})`;
+};
 
 const FOLDER_MAP: Record<UploadFolderKey, string> = {
   product: "the-box/products/images",
@@ -97,13 +112,17 @@ export class MediaService {
       throw new BadRequestException("Fichier trop volumineux (max 50 Mo)");
     }
     const header = file.buffer.subarray(0, 16);
-    const ok =
-      matchesSignature(header, rule.signatures) &&
-      (ext !== ".webp" || header.subarray(8, 12).toString("ascii") === "WEBP") &&
-      (ext !== ".mp4" || header.subarray(4, 8).toString("ascii") === "ftyp");
+    let ok: boolean;
+    if (ext === ".mp4") {
+      ok = header.subarray(4, 8).toString("ascii") === "ftyp";
+    } else {
+      ok =
+        matchesSignature(header, rule.signatures) &&
+        (ext !== ".webp" || header.subarray(8, 12).toString("ascii") === "WEBP");
+    }
     if (!ok) {
       throw new BadRequestException(
-        "Le contenu du fichier ne correspond pas à son extension",
+        `Le contenu du fichier ne correspond pas à son extension .${ext.slice(1)} — format détecté : ${sniffFormat(header)}`,
       );
     }
     return ext;

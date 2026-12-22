@@ -42,10 +42,10 @@ export class AdminUploadController {
       limits: { fileSize: 50 * 1024 * 1024 },
       fileFilter: (_req, file, cb) => {
         const ext = file.originalname.toLowerCase();
-        if (!/\.(jpe?g|png|webp|gif|mp4|webm)$/.test(ext)) {
+        if (!/\.(jpe?g|jfif|jpe|png|webp|gif|mp4|webm)$/.test(ext)) {
           return cb(
             new BadRequestException(
-              "Format non supporté. Formats acceptés : JPG, PNG, WEBP, GIF, MP4, WEBM",
+              "Format non supporté. Formats acceptés : JPG, JPEG, JFIF, PNG, WEBP, GIF, MP4, WEBM",
             ),
             false,
           );
